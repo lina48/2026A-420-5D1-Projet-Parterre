@@ -557,16 +557,16 @@ export default function CreateSessionPage({
         );
       }
 
-      const sortedRows = [...old]
-        .filter(seat => Math.abs(seat.y - y) < 6)
-        .sort((a, b) => a.x - b.x);
       const rowLetter = String.fromCharCode(65 + Math.max(0, Math.floor(y / 10)));
-      const rowSeats = sortedRows.filter(seat => Math.abs(seat.y - y) < 6);
+      const nextNumber = old.reduce(
+        (max, seat) => seat.rangee === rowLetter ? Math.max(max, seat.numero) : max,
+        0
+      ) + 1;
 
       return [...old, {
         id: nextFreeId.current++,
         rangee: rowLetter,
-        numero: rowSeats.length + 1,
+        numero: nextNumber,
         zone: brush,
         x,
         y
