@@ -187,9 +187,9 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 - **Pistes d'amélioration (flow utilisateur)** : à revoir en équipe : le parcours d'un spectateur non connecté qui choisit une place (redirection connexion puis retour à la séance), la clarté du récapitulatif avant paiement maintenant que les prix varient par zone, et la découverte des séances (filtres de l'affiche).
 - **Pistes d'amélioration (sécurité)** : à revoir en équipe : le `JWT_SECRET` par défaut (« changez-cette-cle ») et les comptes de démonstration publics dans `docker-compose.yml` déjà notés au sprint 1, l'absence de limite de tentatives de connexion, et la validation des entrées côté serveur (notamment le plan de salle reçu par `POST /api/seances`).
 
-## Mardi 25 novembre 2026
+## Mercredi 25 novembre 2026
 
-- **Présences** : Lina
-- **Avancement (Lina)** : ajout d'un mode de placement libre dans l'assistant de création de séance. Le gestionnaire peut désormais cliquer ou glisser la souris sur un canevas pour placer chaque siège à une position arbitraire, puis choisir sa zone tarifaire ou l'effacer. La peinture par glissement est aussi disponible dans le mode grille, afin d'accélérer la construction de plans réguliers ou irréguliers. Les positions normalisées sont enregistrées avec chaque place et reproduites sur le plan de réservation du spectateur.
-- **Blocage (Lina)** : les placements libres doivent rester simples à sauvegarder tout en étant compatibles avec les plans encore stockés sous forme de grille.
-- **Décision (Lina)** : conserver le format de grille existant pour les salles actuelles et ajouter un tableau optionnel `planLibre` lors de la création. Les coordonnées en pourcentage sont enregistrées dans `place.position_x` et `place.position_y`, ce qui permet un affichage libre sans modifier les routes de réservation existantes.
+- **Présences** : Hsiao Shan
+- **Avancement (Hsiao Shan)** : ajout d'un mode de placement libre dans l'assistant de création de séance. Le gestionnaire peut désormais cliquer ou glisser la souris sur un canevas pour placer chaque siège à une position arbitraire, puis choisir sa zone tarifaire ou l'effacer. La peinture par glissement est aussi disponible dans le mode grille, afin d'accélérer la construction de plans réguliers ou irréguliers. Les positions normalisées sont enregistrées avec chaque place et reproduites sur le plan de réservation du spectateur.
+- **Blocage (Hsiao Shan)** : les placements libres doivent rester simples à sauvegarder tout en étant compatibles avec les plans encore stockés sous forme de grille.
+- **Décision (Hsiao Shan)** : conserver le format de grille existant pour les salles actuelles et ajouter un tableau optionnel `planLibre` lors de la création. Les coordonnées en pourcentage sont enregistrées dans `place.position_x` et `place.position_y`, ce qui permet un affichage libre sans modifier les routes de réservation existantes.
