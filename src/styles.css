@@ -1162,6 +1162,22 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
 }
 
 .free-seat-canvas { cursor: crosshair; }
+.free-seat-canvas:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.keyboard-seat-cursor {
+  position: absolute;
+  z-index: 3;
+  width: 32px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--gold);
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px rgba(232, 184, 75, .2);
+  pointer-events: none;
+}
 
 .free-seat-help {
   position: absolute;

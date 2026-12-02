@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode
 } from 'react';
@@ -351,6 +352,7 @@ export default function CreateSessionPage({
 
   const [freeMode, setFreeMode] = useState(false);
   const [freeSeats, setFreeSeats] = useState<FreeSeat[]>([]);
+  const [keyboardCursor, setKeyboardCursor] = useState({ x: 50, y: 50 });
   const [isPainting, setIsPainting] = useState(false);
   const freeCanvasRef = useRef<HTMLDivElement>(null);
   const nextFreeId = useRef(1);
@@ -537,11 +539,12 @@ export default function CreateSessionPage({
     const rect = canvas.getBoundingClientRect();
     const x = Math.max(3, Math.min(97, ((clientX - rect.left) / rect.width) * 100));
     const y = Math.max(4, Math.min(96, ((clientY - rect.top) / rect.height) * 100));
+    setKeyboardCursor({ x, y });
 
     if (brush === 'vide') {
-      setFreeSeats(old => old.filter(seat =>
+      setFreeSeats(old => normalizeFreeSeatNumbers(old.filter(seat =>
         Math.hypot(seat.x - x, seat.y - y) > 3
-      ));
+      )));
       return;
     }
 
@@ -558,19 +561,14 @@ export default function CreateSessionPage({
       }
 
       const rowLetter = String.fromCharCode(65 + Math.max(0, Math.floor(y / 10)));
-      const nextNumber = old.reduce(
-        (max, seat) => seat.rangee === rowLetter ? Math.max(max, seat.numero) : max,
-        0
-      ) + 1;
-
-      return [...old, {
+      return normalizeFreeSeatNumbers([...old, {
         id: nextFreeId.current++,
         rangee: rowLetter,
-        numero: nextNumber,
+        numero: 1,
         zone: brush,
         x,
         y
-      }];
+      }]);
     });
   }
 
@@ -586,6 +584,62 @@ export default function CreateSessionPage({
 
   function handleFreePointerUp() {
     setIsPainting(false);
+  }
+
+  function handleFreeCanvasKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const step = event.shiftKey ? 5 : 2;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setKeyboardCursor((current) => ({ ...current, x: Math.max(3, current.x - step) }));
+      return;
+    }
+
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setKeyboardCursor((current) => ({ ...current, x: Math.min(97, current.x + step) }));
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setKeyboardCursor((current) => ({ ...current, y: Math.max(4, current.y - step) }));
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setKeyboardCursor((current) => ({ ...current, y: Math.min(96, current.y + step) }));
+      return;
+    }
+
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const { x, y } = keyboardCursor;
+      if (brush === 'vide') {
+        setFreeSeats((old) => normalizeFreeSeatNumbers(old.filter((seat) => Math.hypot(seat.x - x, seat.y - y) > 3)));
+        return;
+      }
+
+      setFreeSeats((old) => {
+        const close = old.find((seat) => Math.hypot(seat.x - x, seat.y - y) <= 2.2);
+        if (close) {
+          return old.map((seat) => seat.id === close.id
+            ? { ...seat, zone: brush }
+            : seat
+          );
+        }
+
+        const rowLetter = String.fromCharCode(65 + Math.max(0, Math.floor(y / 10)));
+        return normalizeFreeSeatNumbers([...old, {
+          id: nextFreeId.current++,
+          rangee: rowLetter,
+          numero: 1,
+          zone: brush,
+          x,
+          y
+        }]);
+      });
+    }
   }
 
 
@@ -1307,6 +1361,10 @@ export default function CreateSessionPage({
             <div
               ref={freeCanvasRef}
               className="free-seat-canvas"
+              tabIndex={0}
+              role="application"
+              aria-label="Canevas pour placer librement les sièges. Utilisez les flèches pour déplacer le curseur, puis Entrée ou Espace pour placer ou modifier un siège."
+              onKeyDown={handleFreeCanvasKeyDown}
               onPointerDown={handleFreePointerDown}
               onPointerMove={handleFreePointerMove}
               onPointerUp={handleFreePointerUp}
@@ -1318,10 +1376,14 @@ export default function CreateSessionPage({
                 const rect = canvas.getBoundingClientRect();
                 const x = ((event.clientX - rect.left) / rect.width) * 100;
                 const y = ((event.clientY - rect.top) / rect.height) * 100;
-                setFreeSeats(old => old.filter(seat => Math.hypot(seat.x - x, seat.y - y) > 3));
+                setFreeSeats(old => normalizeFreeSeatNumbers(old.filter(seat => Math.hypot(seat.x - x, seat.y - y) > 3)));
               }}
-              aria-label="Canevas pour placer librement les sièges"
             >
+              <span
+                className="keyboard-seat-cursor"
+                style={{ left: `${keyboardCursor.x}%`, top: `${keyboardCursor.y}%` }}
+                aria-hidden="true"
+              />
               {freeSeats.map(seat => (
                 <button
                   type="button"
@@ -1333,7 +1395,7 @@ export default function CreateSessionPage({
                   onClick={(event) => {
                     event.stopPropagation();
                     if (brush === 'vide') {
-                      setFreeSeats(old => old.filter(item => item.id !== seat.id));
+                      setFreeSeats(old => normalizeFreeSeatNumbers(old.filter(item => item.id !== seat.id)));
                     } else {
                       setFreeSeats(old => old.map(item => item.id === seat.id ? { ...item, zone: brush } : item));
                     }
@@ -1763,6 +1825,26 @@ function makeSeats(
 
 }
 
+function normalizeFreeSeatNumbers(
+  seats: FreeSeat[]
+): FreeSeat[] {
+  const sorted = [...seats].sort((a, b) => {
+    if (a.rangee !== b.rangee) return a.rangee.localeCompare(b.rangee);
+    if (Math.abs(a.y - b.y) > 0.001) return a.y - b.y;
+    return a.x - b.x;
+  });
+
+  const counterByRow = new Map<string, number>();
+  return sorted.map((seat) => {
+    const next = (counterByRow.get(seat.rangee) ?? 0) + 1;
+    counterByRow.set(seat.rangee, next);
+    return {
+      ...seat,
+      numero: next
+    };
+  });
+}
+
 
 function Field({
   label,
@@ -1824,4 +1906,3 @@ function Counter({
   );
 
 }
-
