@@ -13,6 +13,10 @@ import { pool } from './pool';
 const FUSEAU = 'America/Toronto';
 const FIN_PROGRAMMATION = '2027-01-05';
 
+// Ce que l'ancien seed créait : une salle et trois faux films (sans lieu).
+const ANCIENNE_SALLE_DE_DEMO = 'Salle Lumière';
+const ANCIENS_FILMS_DE_DEMO = ['Les heures bleues', 'Le dernier été', 'Mondes parallèles'];
+
 const TARIFS = { vip: 45, standard: 22, economique: 12 } as const;
 
 type Zone = keyof typeof TARIFS;
@@ -261,11 +265,28 @@ async function creerSeanceSiAbsente(
   );
 }
 
+/**
+ * Une base créée avec l'ancien seed contient encore ses séances fictives à venir.
+ * On les ferme : elles quittent la programmation, mais on ne supprime rien, donc
+ * les réservations déjà faites (et leurs billets) restent intactes.
+ */
+async function fermerLesAnciennesSeancesDeDemo(client: PoolClient) {
+  await client.query(
+    `UPDATE seance SET statut = 'fermee'
+     WHERE statut = 'ouverte'
+       AND date_heure > NOW()
+       AND salle_id IN (SELECT id FROM salle WHERE nom = $1 AND lieu IS NULL)
+       AND film_id IN (SELECT id FROM film WHERE titre = ANY($2::text[]))`,
+    [ANCIENNE_SALLE_DE_DEMO, ANCIENS_FILMS_DE_DEMO]
+  );
+}
+
 export async function seed() {
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+    await fermerLesAnciennesSeancesDeDemo(client);
 
     const filmIds: number[] = [];
     for (const film of FILMS) filmIds.push(await trouverOuCreerFilm(client, film));
