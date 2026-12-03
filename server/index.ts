@@ -276,6 +276,8 @@ app.get('/api/seances/:id/plan', asyncRoute(async (request, response) => {
        p.rangee,
        p.numero,
        p.type,
+       p.position_x,
+       p.position_y,
        ps.etat,
        ps.zone,
        ps.prix,
@@ -889,6 +891,7 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
     rangees,
     siegesParRangee,
     plan,
+    planLibre,
     tarifs
   } = request.body;
 
@@ -900,14 +903,45 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
     });
   }
 
-  if (!Array.isArray(plan) || !plan.length) {
+  const freePlan = Array.isArray(planLibre) ? planLibre : null;
+  if ((!Array.isArray(plan) || !plan.length) && (!freePlan || !freePlan.length)) {
     return response.status(400).json({
       error: 'Le plan de salle est requis.'
     });
   }
 
-  const totalRows = Number(rangees) || plan.length;
-  const totalColumns = Number(siegesParRangee) || plan[0]?.length || 0;
+  let invalidFreeSeatIndex: number | null = null;
+  const sanitizedFreePlan = freePlan
+    ? freePlan.map((seat, index) => {
+        const x = Number(seat?.x);
+        const y = Number(seat?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 100 || y < 0 || y > 100) {
+          invalidFreeSeatIndex = index + 1;
+        }
+
+        const zone = ['vip', 'standard', 'economique', 'bloque'].includes(seat?.zone)
+          ? seat.zone
+          : 'standard';
+        const row = typeof seat?.rangee === 'string' && /^[A-Z]$/.test(seat.rangee.trim().toUpperCase())
+          ? seat.rangee.trim().toUpperCase()
+          : String.fromCharCode(65 + Math.max(0, Math.min(25, Math.floor((Number.isFinite(y) ? y : 0) / 10))));
+        return {
+          row,
+          x,
+          y,
+          zone
+        };
+      })
+    : null;
+
+  if (invalidFreeSeatIndex !== null) {
+    return response.status(400).json({
+      error: `Le siège libre #${invalidFreeSeatIndex} a des coordonnées invalides.`
+    });
+  }
+
+  const totalRows = sanitizedFreePlan ? 1 : (Number(rangees) || plan.length);
+  const totalColumns = sanitizedFreePlan ? 1 : (Number(siegesParRangee) || plan[0]?.length || 0);
 
   if (totalRows < 1 || totalColumns < 1) {
     return response.status(400).json({
@@ -942,14 +976,16 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
       ]
     );
 
-    const capacite = plan
-      .flat()
-      .filter(
-        (zone: string) =>
-          zone !== 'bloque' &&
-          zone !== 'vide'
-      )
-      .length;
+    const capacite = sanitizedFreePlan
+      ? sanitizedFreePlan.filter((seat) => seat.zone !== 'bloque').length
+      : plan
+          .flat()
+          .filter(
+            (zone: string) =>
+              zone !== 'bloque' &&
+              zone !== 'vide'
+          )
+          .length;
 
     if (capacite < 1) {
       await client.query('ROLLBACK');
@@ -982,73 +1018,70 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
       ]
     );
 
-    for (let rowIndex = 0; rowIndex < totalRows; rowIndex += 1) {
-
-      const row = String.fromCharCode(
-        65 + rowIndex
-      );
-
-      for (let columnIndex = 0; columnIndex < totalColumns; columnIndex += 1) {
-
-        const number = columnIndex + 1;
-
-        const zone =
-          plan[rowIndex]?.[columnIndex] ??
-          'standard';
-
-        // Les cellules « vide » sont des allées
-        // ou des espaces sans siège : on ne crée
-        // aucune place pour elles.
-        if (zone === 'vide') {
-          continue;
-        }
-
-        const seat = await client.query(
-          'INSERT INTO place (salle_id, rangee, numero, type) VALUES ($1, $2, $3, $4) RETURNING id',
-          [
-            room.rows[0].id,
-            row,
-            number,
-            'standard'
-          ]
-        );
-
-        let prix = 0;
-
-        if (zone === 'vip') {
-          prix = Number(tarifs?.vip) || 45;
-        }
-
-        if (zone === 'standard') {
-          prix = Number(tarifs?.standard) || 22;
-        }
-
-        if (zone === 'economique') {
-          prix = Number(tarifs?.economique) || 12;
-        }
-
-        await client.query(
-          `INSERT INTO place_seance (
-            place_id,
-            salle_id,
-            seance_id,
-            etat,
-            zone,
-            prix
-          )
-          VALUES ($1, $2, $3, $4, $5, $6)`,
-          [
-            seat.rows[0].id,
-            room.rows[0].id,
-            show.rows[0].id,
-            zone === 'bloque' ? 'bloquee' : 'libre',
-            zone,
-            prix
-          ]
-        );
-
+    if (sanitizedFreePlan) {
+      const byRow = new Map<string, Array<{ x: number; y: number; zone: string }>>();
+      for (const seat of sanitizedFreePlan) {
+        const rowSeats = byRow.get(seat.row) ?? [];
+        rowSeats.push({ x: seat.x, y: seat.y, zone: seat.zone });
+        byRow.set(seat.row, rowSeats);
       }
 
+      for (const [row, rowSeats] of [...byRow.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        rowSeats.sort((a, b) => a.x - b.x);
+        for (const [index, freeSeat] of rowSeats.entries()) {
+          const number = index + 1;
+          const zone = freeSeat.zone;
+          const seat = await client.query(
+            'INSERT INTO place (salle_id, rangee, numero, type, position_x, position_y) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+            [room.rows[0].id, row, number, 'standard', freeSeat.x, freeSeat.y]
+          );
+
+          const prix = zone === 'vip'
+            ? Number(tarifs?.vip) || 45
+            : zone === 'economique'
+              ? Number(tarifs?.economique) || 12
+              : zone === 'bloque'
+                ? 0
+                : Number(tarifs?.standard) || 22;
+
+          await client.query(
+            `INSERT INTO place_seance (place_id, salle_id, seance_id, etat, zone, prix)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [seat.rows[0].id, room.rows[0].id, show.rows[0].id,
+              zone === 'bloque' ? 'bloquee' : 'libre', zone, prix]
+          );
+        }
+      }
+    } else {
+      for (let rowIndex = 0; rowIndex < totalRows; rowIndex += 1) {
+        const row = String.fromCharCode(65 + rowIndex);
+
+        for (let columnIndex = 0; columnIndex < totalColumns; columnIndex += 1) {
+          const number = columnIndex + 1;
+          const zone = plan[rowIndex]?.[columnIndex] ?? 'standard';
+          if (zone === 'vide') continue;
+
+          const seat = await client.query(
+            'INSERT INTO place (salle_id, rangee, numero, type) VALUES ($1, $2, $3, $4) RETURNING id',
+            [room.rows[0].id, row, number, 'standard']
+          );
+
+          const prix = zone === 'vip'
+            ? Number(tarifs?.vip) || 45
+            : zone === 'economique'
+              ? Number(tarifs?.economique) || 12
+              : zone === 'bloque'
+                ? 0
+                : Number(tarifs?.standard) || 22;
+
+          await client.query(
+            `INSERT INTO place_seance (place_id, salle_id, seance_id, etat, zone, prix)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [seat.rows[0].id, room.rows[0].id, show.rows[0].id,
+              zone === 'bloque' ? 'bloquee' : 'libre', zone, prix]
+          );
+        }
+      }
     }
 
     await client.query('COMMIT');
