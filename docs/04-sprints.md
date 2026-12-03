@@ -33,32 +33,32 @@
 
 **Incrément démontrable.** Un spectateur peut consulter son historique, annuler sa réservation et libérer sa place. Le gérant peut bloquer manuellement des sièges, par exemple réservés PMR ou défectueux, et valider les billets des spectateurs à l'entrée.
 
-## Sprint 3 : Version finale (environ 5 semaines)
+## Sprint 3 : Version finale (environ 4 semaines)
 
 **Objectif.** Livrer une version déployable et exploitable de Parterre, avec des données de programmation persistantes et des outils utiles au gestionnaire et au spectateur. Prioriser les travaux selon les estimations et la capacité mesurée plutôt que de promettre tout le périmètre.
 
-| # | Récit | Épique | Points | Responsable |
+| # | Récit | Épique | Points | Responsable / statut |
 |---|---|---|---|---|
 | #12 | Modifier ou annuler une séance déjà vendue | Programmation | 8 | Karel |
 | #13 | Suivre le remplissage d'une séance en direct | Exploitation | 5 | Lina |
-| #15 | Choisir un tarif réduit, par exemple étudiant | Réservation et billets | 5 | Lina |
-| #18 | Exporter en CSV les places vendues d'une séance | Exploitation | 3 | Karel |
+| #15 | Choisir un tarif réduit, par exemple étudiant | Réservation et billets | 5 | Lina (retiré selon l'ordre d'abandon) |
+| #18 | Exporter en CSV les places vendues d'une séance | Exploitation | 3 | Karel (retiré selon l'ordre d'abandon) |
 | #16 | Compléter les filtres par salle et date; le filtre par genre existe déjà | Programmation | À réestimer | Lina |
 | #69 | Préparer des données réelles et conserver les données dans Docker | Données et déploiement | À estimer | Alexander |
 | #20 | Dessiner un plan de salle au glisser-déposer | Programmation | À estimer | Hsiao Shan |
 | #70 | Assister le spectateur après une période d'inactivité | Sélection en direct | À estimer | À confirmer |
 | #71 | Rendre les séances découvrables par les IA et déployer sur Azure | Données et déploiement | À estimer | Alexander |
 | #19 | Proposer les meilleures places libres pour un groupe | Sélection en direct | À estimer | Hsiao Shan |
-| | **Sous-total des récits déjà estimés** | | **21** | |
+| | **Engagement estimé après arbitrage** | | **13** | |
 
-Les 21 points couvrent les récits #12, #13, #15 et #18. Les six récits #16, #19, #20, #69, #70 et #71 restent à estimer; le total du sprint et sa faisabilité ne sont donc pas encore établis. Le responsable de #70 reste à confirmer par l'équipe. #16 était prévu au sprint 2, mais seul le filtre par genre était réalisé lors du bilan; son complément par salle et date est repris ici.
+Les 13 points retenus couvrent les récits #12 et #13. Les récits #15 et #18 (8 points au total) sont retirés pour respecter la capacité indicative; #19 et #20, premiers dans l'ordre d'abandon, restent également hors engagement puisqu'ils ne sont pas estimés. Les récits #16, #69, #70 et #71 restent à estimer et ne font pas partie de l'engagement retenu. Le responsable de #70 reste à confirmer par l'équipe. #16 était prévu au sprint 2, mais seul le filtre par genre était réalisé lors du bilan; son complément par salle et date est repris ici.
 
 ### Détails des travaux prévus
 
-- **#18 — Export des ventes.** Le gestionnaire exporte les places vendues d'une séance en CSV, lisible dans Excel ou LibreOffice. Chaque ligne contient la séance, le numéro de place, la référence de commande et le prix payé. Définir les règles pour les réservations annulées et les remboursements.
+- **#18 — Export des ventes (retiré du sprint selon l'ordre d'abandon).** Le gestionnaire exporte les places vendues d'une séance en CSV, lisible dans Excel ou LibreOffice. Chaque ligne contient la séance, le numéro de place, la référence de commande et le prix payé. Définir les règles pour les réservations annulées et les remboursements.
 - **#12 — Modification ou annulation d'une séance vendue.** Le gestionnaire peut modifier ou annuler une séance ayant déjà des réservations. Préciser avant réalisation le traitement des billets, des spectateurs concernés et des éventuels remboursements.
 - **#13 — Remplissage en direct.** Le gestionnaire voit les places vendues, la capacité et le pourcentage de remplissage; les changements sont actualisés sans recharger la page en réutilisant le canal temps réel de #6. Définir le traitement des places bloquées, retenues et annulées.
-- **#15 — Tarif réduit.** Le spectateur peut choisir un tarif réduit, notamment étudiant, avec la saisie éventuelle d'un code permanent. Définir les critères d'admissibilité, la méthode de vérification et la protection des données avant de retenir cette méthode.
+- **#15 — Tarif réduit (retiré du sprint selon l'ordre d'abandon).** Le spectateur peut choisir un tarif réduit, notamment étudiant, avec la saisie éventuelle d'un code permanent. Définir les critères d'admissibilité, la méthode de vérification et la protection des données avant de retenir cette méthode.
 - **#16 — Filtres.** Compléter la recherche par salle de cinéma ou de théâtre et par date, en conservant le filtre par genre existant.
 - **#69 — Données réelles et volume Docker.** Préparer des films, salles et séances réels à partir de sources autorisées, puis conserver les données dans le volume PostgreSQL de Docker entre les redémarrages. Prévoir une méthode de mise à jour qui ne remplace pas les réservations existantes; la suppression du volume reste destructive.
 - **#20 — Éditeur de salle.** Permettre au gestionnaire de dessiner un plan de salle par glisser-déposer, de l'enregistrer et de le réutiliser. Définir les règles de validation et l'effet des modifications sur les séances déjà vendues.
@@ -72,14 +72,14 @@ Les 21 points couvrent les récits #12, #13, #15 et #18. Les six récits #16, #1
 
 | Élément | Sprint 1 | Sprint 2 | Sprint 3 |
 |---|---|---|---|
-| Durée | 3 semaines | 3 semaines | 5 semaines |
-| Blocs de cours | 6 × 3 h = 18 h | 6 × 3 h = 18 h | 10 × 3 h = 30 h |
-| Travail personnel (3 h/semaine) | 9 h | 9 h | 15 h |
-| Total par personne | 27 h | 27 h | 45 h |
-| Équipe de 4 | 108 h-personne | 108 h-personne | 180 h-personne |
-| Moins rituels, coordination, revues (20 %) | **86 h** | **86 h** | **144 h** |
+| Durée | 3 semaines | 3 semaines | 4 semaines |
+| Blocs de cours | 6 × 3 h = 18 h | 6 × 3 h = 18 h | 8 × 3 h = 24 h |
+| Travail personnel (3 h/semaine) | 9 h | 9 h | 12 h |
+| Total par personne | 27 h | 27 h | 36 h |
+| Équipe de 4 | 108 h-personne | 108 h-personne | 144 h-personne |
+| Moins rituels, coordination, revues (20 %) | **86 h** | **86 h** | **115 h** |
 
-La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2, soit une moyenne de 11 points par sprint de trois semaines. Ramenée à quatre semaines selon la formule de l'énoncé, la capacité indicative du sprint 3 est d'environ **15 points** (11 × 4 ÷ 3). Cette projection n'est pas une garantie. Les 21 points déjà estimés dépassent cette capacité d'environ 6 points, avant même l'estimation des six autres récits. Il faut donc couper selon l'ordre d'abandon : #20 et #19 sortent d'abord, ce qui ne réduit pas les 21 points puisqu'ils ne sont pas estimés; retirer ensuite #18 (3) et #15 (5) ramène l'engagement estimé à 13 points (#12 et #13), sous la capacité de 15. L'équipe doit encore estimer les travaux restants et confirmer cette coupe avant de considérer le plan comme faisable.
+La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2, soit une moyenne de 11 points par sprint de trois semaines. Ramenée à quatre semaines selon la formule de l'énoncé, la capacité indicative du sprint 3 est d'environ **15 points** (11 × 4 ÷ 3). Cette projection n'est pas une garantie. Les 21 points initialement estimés dépassaient cette capacité d'environ 6 points, avant même l'estimation des autres récits. L'ordre d'abandon retire d'abord #20 et #19, puis #18 (3 points) et #15 (5 points); l'engagement estimé retenu est donc de 13 points (#12 et #13), sous la capacité indicative. Les récits #16, #69, #70 et #71 restent hors engagement jusqu'à leur estimation et à une nouvelle décision de capacité.
 
 ## Ordre d'abandon
 
