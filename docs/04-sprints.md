@@ -49,9 +49,9 @@
 | #70 | Assister le spectateur après une période d'inactivité | Sélection en direct | À estimer | À confirmer |
 | #71 | Rendre les séances découvrables par les IA et déployer sur Azure | Données et déploiement | À estimer | Alexander |
 | #19 | Proposer les meilleures places libres pour un groupe | Sélection en direct | À estimer | Hsiao Shan |
-| | **Sous-total des récits déjà estimés** | | **24** | |
+| | **Sous-total des récits déjà estimés** | | **21** | |
 
-Les 24 points couvrent les récits #12, #13, #14, #15 et #18. Les six récits #16, #19, #20, #69, #70 et #71 restent à estimer; le total du sprint et sa faisabilité ne sont donc pas encore établis. Le responsable de #70 reste à confirmer par l'équipe. #16 était prévu au sprint 2, mais seul le filtre par genre était réalisé lors du bilan; son complément par salle et date est repris ici.
+Les 21 points couvrent les récits #12, #13, #15 et #18. Les six récits #16, #19, #20, #69, #70 et #71 restent à estimer; le total du sprint et sa faisabilité ne sont donc pas encore établis. Le responsable de #70 reste à confirmer par l'équipe. #16 était prévu au sprint 2, mais seul le filtre par genre était réalisé lors du bilan; son complément par salle et date est repris ici.
 
 ### Détails des travaux prévus
 
@@ -79,7 +79,7 @@ Les 24 points couvrent les récits #12, #13, #14, #15 et #18. Les six récits #1
 | Équipe de 4 | 108 h-personne | 108 h-personne | 180 h-personne |
 | Moins rituels, coordination, revues (20 %) | **86 h** | **86 h** | **144 h** |
 
-La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2. En utilisant à titre indicatif les 17 points livrés pour les 86 heures de capacité du sprint 2, les 144 heures prévues au sprint 3 correspondent à environ **28 points** (17 × 144 ÷ 86). Cette projection repose sur un seul sprint de référence et n'est pas une garantie. Le sprint 3 compte actuellement 24 points estimés et six récits non estimés; il reste donc environ 4 points de marge indicative avant estimation de ces récits. L'équipe doit estimer les travaux manquants et ajuster son engagement et son ordre d'abandon avant de considérer le plan comme faisable.
+La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2, soit une moyenne de 11 points par sprint de trois semaines. Ramenée à quatre semaines selon la formule de l'énoncé, la capacité indicative du sprint 3 est d'environ **15 points** (11 × 4 ÷ 3). Cette projection n'est pas une garantie. Les 21 points déjà estimés dépassent cette capacité d'environ 6 points, avant même l'estimation des six autres récits. Il faut donc couper selon l'ordre d'abandon : #20 et #19 sortent d'abord, ce qui ne réduit pas les 21 points puisqu'ils ne sont pas estimés; retirer ensuite #18 (3) et #15 (5) ramène l'engagement estimé à 13 points (#12 et #13), sous la capacité de 15. L'équipe doit encore estimer les travaux restants et confirmer cette coupe avant de considérer le plan comme faisable.
 
 ## Ordre d'abandon
 
