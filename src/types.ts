@@ -37,5 +37,5 @@ export type Reservation = {
   date_heure: string;
   titre: string;
   image_url: string;
-  places: Array<{ rangee: string; numero: number }>;
+  places: Array<{ rangee: string; numero: number; code_billet: string }>;
 };

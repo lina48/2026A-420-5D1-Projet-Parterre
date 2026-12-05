@@ -7,6 +7,7 @@ type TicketEmail = {
   startsAt: Date;
   seatCodes: string[];
   ticketCode: string;
+  tickets?: Array<{ seatCode: string; code: string }>;
 };
 
 function escapeHtml(value: string) {
@@ -50,12 +51,16 @@ export async function sendTicketEmail(ticket: TicketEmail) {
   const safeDate = escapeHtml(date);
   const safeSeats = escapeHtml(seats);
   const safeCode = escapeHtml(ticket.ticketCode);
+  const individualCodes = ticket.tickets?.map(({ seatCode, code }) =>
+    `${seatCode}: ${code}`
+  ) ?? [];
+  const safeIndividualCodes = individualCodes.map(escapeHtml);
 
   await transport.sendMail({
     from,
     to: ticket.to,
     subject: `Votre billet Parterre · ${ticket.title}`,
-    text: `Bonjour ${ticket.name},\n\nVotre réservation est confirmée.\nSéance : ${ticket.title}\nDate : ${date}\nPlaces : ${seats}\nCode du billet : ${ticket.ticketCode}\n`,
-    html: `<p>Bonjour ${safeName},</p><p>Votre réservation est confirmée.</p><ul><li><strong>Séance :</strong> ${safeTitle}</li><li><strong>Date :</strong> ${safeDate}</li><li><strong>Places :</strong> ${safeSeats}</li></ul><p><strong>Code du billet :</strong> ${safeCode}</p><p>Présentez ce code à l'entrée de la salle.</p>`,
+    text: `Bonjour ${ticket.name},\n\nVotre réservation est confirmée.\nSéance : ${ticket.title}\nDate : ${date}\nPlaces : ${seats}\nCode de réservation : ${ticket.ticketCode}\n${individualCodes.length ? `Codes de billets individuels (à partager avec votre groupe) :\n${individualCodes.join('\n')}\n` : ''}`,
+    html: `<p>Bonjour ${safeName},</p><p>Votre réservation est confirmée.</p><ul><li><strong>Séance :</strong> ${safeTitle}</li><li><strong>Date :</strong> ${safeDate}</li><li><strong>Places :</strong> ${safeSeats}</li></ul><p><strong>Code de réservation :</strong> ${safeCode}</p>${safeIndividualCodes.length ? `<p>Chaque personne peut utiliser son code individuel :</p><ul>${safeIndividualCodes.map((code) => `<li>${code}</li>`).join('')}</ul>` : ''}<p>Présentez le code individuel de votre place à l'entrée de la salle.</p>`,
   });
 }

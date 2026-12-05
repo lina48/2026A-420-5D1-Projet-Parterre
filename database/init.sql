@@ -181,6 +181,11 @@ CREATE TABLE IF NOT EXISTS reservation_place (
   seance_id BIGINT NOT NULL,
 
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  code_billet VARCHAR(50),
+  valide_le TIMESTAMPTZ,
+  valide_par_utilisateur_id BIGINT
+    REFERENCES utilisateur(id)
+    ON DELETE SET NULL,
 
   PRIMARY KEY (
     reservation_id,
@@ -217,6 +222,26 @@ ALTER TABLE place
 
 ALTER TABLE place
   ADD COLUMN IF NOT EXISTS position_y NUMERIC(6,3);
+
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS code_billet VARCHAR(50);
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS valide_le TIMESTAMPTZ;
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS valide_par_utilisateur_id BIGINT
+    REFERENCES utilisateur(id)
+    ON DELETE SET NULL;
+
+UPDATE reservation_place rp
+SET code_billet = 'PT-' || UPPER(SUBSTRING(MD5(RANDOM()::text || clock_timestamp()::text || rp.reservation_id::text || rp.place_seance_id::text), 1, 16)),
+    valide_le = COALESCE(rp.valide_le, r.valide_le),
+    valide_par_utilisateur_id = COALESCE(rp.valide_par_utilisateur_id, r.valide_par_utilisateur_id)
+FROM reservation r
+WHERE r.id = rp.reservation_id
+  AND rp.code_billet IS NULL;
 
 
 ALTER TABLE salle
@@ -369,6 +394,10 @@ CREATE INDEX IF NOT EXISTS idx_reservation_utilisateur
 
 CREATE INDEX IF NOT EXISTS idx_reservation_code_billet
   ON reservation (code_billet);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reservation_place_code_billet
+  ON reservation_place (code_billet)
+  WHERE code_billet IS NOT NULL;
 
 
 CREATE INDEX IF NOT EXISTS idx_seance_date

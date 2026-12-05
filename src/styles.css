@@ -167,6 +167,13 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
 .booking-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; padding-bottom: 35px; }
 .seat-panel, .summary-panel { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .seat-panel { min-height: 472px; padding: 26px 26px 20px; }
+.group-booking { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 22px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); }
+.group-booking-copy { display: flex; flex: 1 1 220px; flex-direction: column; gap: 4px; }
+.group-booking-copy strong { font-size: 12px; }
+.group-booking-copy span, .group-booking label { color: var(--muted); font-size: 10px; }
+.group-booking input { width: 58px; height: 38px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--text); background: var(--bg); text-align: center; }
+.group-booking .button { min-height: 38px; }
+.group-message { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: 10px; }
 .screen-wrap { position: relative; display: flex; height: 61px; flex-direction: column; align-items: center; }
 .screen-glow { position: absolute; top: 0; width: 67%; height: 36px; background: linear-gradient(180deg, rgba(124, 106, 247, .15), transparent); filter: blur(12px); }
 .screen-line { position: relative; width: 71%; height: 2px; border-radius: 0 0 50% 50%; background: linear-gradient(90deg, transparent, #8a7cff 18%, #b8adff 50%, #8a7cff 82%, transparent); box-shadow: 0 4px 14px rgba(124, 106, 247, .26); }
@@ -189,6 +196,8 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
 .seat.bloquee { border-style: dashed; border-color: var(--line-strong); color: var(--dim); background: var(--raised); cursor: not-allowed; }
 .seat.selected { border-color: var(--gold); color: #17130b; background: var(--gold); box-shadow: 0 0 12px rgba(232, 184, 75, .17); }
 .seat.selected:hover { border-color: #f6d47b; background: #f0c963; }
+.seat.recommended, .free-view-seat.recommended { outline: 2px solid #fff; outline-offset: 3px; animation: recommended-seat-pulse 1.3s ease-in-out infinite alternate; }
+@keyframes recommended-seat-pulse { to { box-shadow: 0 0 14px rgba(255,255,255,.7); } }
 .seat.accessible { color: #b4a9ff; border-color: rgba(124, 106, 247, .34); background: var(--violet-wash); }
 .seat.accessible.selected { color: #17130b; border-color: var(--gold); background: var(--gold); }
 .seat-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; padding-top: 17px; border-top: 1px solid var(--line); }
@@ -262,6 +271,13 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
 .seat-code, .ticket-ref { font-family: var(--mono); font-size: 9px; }
 .seat-code { color: var(--gold); }
 .ticket-ref { color: var(--dim); }
+.shared-tickets { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.shared-ticket { display: flex; min-width: 115px; flex-direction: column; align-items: center; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); }
+.shared-ticket .ticket-qr { width: 76px; height: 76px; margin: 0; }
+.shared-ticket .ticket-ref { max-width: 130px; overflow-wrap: anywhere; text-align: center; font-size: 8px; }
+.shared-ticket-actions { display: flex; align-items: center; gap: 8px; }
+.ticket-share, .ticket-download { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; color: var(--gold); background: transparent; font-size: 9px; text-decoration: none; cursor: pointer; }
+.ticket-share:hover, .ticket-download:hover { text-decoration: underline; }
 .ticket-price { display: flex; flex-direction: column; align-items: flex-end; gap: 17px; }
 .ticket-price strong { color: var(--text); font-family: var(--mono); font-size: 13px; font-weight: 500; }
 .ticket-qr { display: block; width: 72px; height: 72px; margin: 0 auto 8px; padding: 3px; border-radius: 4px; background: #fff; }
