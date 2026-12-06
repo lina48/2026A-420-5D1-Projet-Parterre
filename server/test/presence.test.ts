@@ -1,0 +1,48 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { io as ouvrirSocket, type Socket } from 'socket.io-client';
+import { startServer } from './helpers.js';
+
+type Serveur = Awaited<ReturnType<typeof startServer>>;
+
+let serveur: Serveur;
+
+before(async () => {
+  serveur = await startServer();
+});
+
+after(async () => {
+  await serveur.close();
+});
+
+/** Attend le prochain événement de ce nom, ou undefined après 3 secondes. */
+function ecouter(socket: Socket, evenement: string, delaiMs = 3000) {
+  return new Promise<any>((resolve) => {
+    const minuterie = setTimeout(() => resolve(undefined), delaiMs);
+    socket.once(evenement, (donnees) => {
+      clearTimeout(minuterie);
+      resolve(donnees);
+    });
+  });
+}
+
+/** Ouvre une connexion, attend qu'elle soit prête. */
+async function connecter() {
+  const socket = ouvrirSocket(serveur.url, { transports: ['websocket'], forceNew: true });
+  await new Promise<void>((resolve, reject) => {
+    socket.on('connect', () => resolve());
+    socket.on('connect_error', reject);
+  });
+  return socket;
+}
+
+test('présence : une personne qui rejoint une séance voit 1', async () => {
+  const socket = await connecter();
+  try {
+    const presence = ecouter(socket, 'place:presence');
+    socket.emit('seance:rejoindre', 1);
+    assert.deepEqual(await presence, { total: 1 });
+  } finally {
+    socket.disconnect();
+  }
+});

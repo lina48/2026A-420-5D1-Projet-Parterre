@@ -1075,8 +1075,17 @@ io.on('connection', (socket) => {
 
   socket.on(
     'seance:rejoindre',
-    (id: string | number) =>
-      socket.join(`seance:${id}`)
+    async (id: string | number) => {
+      const salle = `seance:${id}`;
+      socket.join(salle);
+
+      try {
+        const connexions = await io.in(salle).fetchSockets();
+        io.to(salle).emit('place:presence', { total: connexions.length });
+      } catch (error) {
+        console.error(error);
+      }
+    }
   );
 
   socket.on(
