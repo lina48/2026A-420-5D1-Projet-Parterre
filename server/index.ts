@@ -9,6 +9,7 @@ import { Server } from 'socket.io';
 import { pool } from './db/pool';
 import { asyncRoute, createToken, requireAuth, requireManager, type AuthRequest, type User } from './middleware/auth';
 import { sendTicketEmail } from './email';
+import { deliverSessionModificationNotifications } from './session-notifications';
 import {
   buildGitHubAuthorizationUrl,
   getGitHubOAuthConfig,
@@ -440,7 +441,8 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     const { rows: shows } = await client.query(
       `SELECT s.statut, s.date_heure, f.titre FROM seance s
        JOIN film f ON f.id = s.film_id
-       WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()`,
+       WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()
+       FOR SHARE OF s`,
       [seanceId]
     );
     if (!shows.length) {
@@ -939,6 +941,245 @@ app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async 
 }));
 
 
+app.get('/api/gestion/seances/:id/modifier', requireAuth, requireManager, asyncRoute(async (request, response) => {
+  if (typeof request.params.id !== 'string' || !/^[1-9]\d*$/.test(request.params.id)) {
+    return response.status(400).json({ error: 'Identifiant de séance invalide.' });
+  }
+
+  const { rows } = await pool.query(
+    `SELECT s.id, s.date_heure, s.statut, f.titre, sa.nom AS salle, sa.lieu,
+            (SELECT COUNT(*)::int FROM reservation r
+             WHERE r.seance_id = s.id AND r.statut = 'confirmee') AS reservations_confirmees
+     FROM seance s
+     JOIN film f ON f.id = s.film_id
+     JOIN salle sa ON sa.id = s.salle_id
+     WHERE s.id = $1`,
+    [request.params.id]
+  );
+
+  if (!rows.length) {
+    return response.status(404).json({ error: 'Séance introuvable.' });
+  }
+
+  response.json({ seance: rows[0] });
+}));
+
+
+app.get('/api/gestion/seances/:id/modifications', requireAuth, requireManager, asyncRoute(async (request, response) => {
+  if (typeof request.params.id !== 'string' || !/^[1-9]\d*$/.test(request.params.id)) {
+    return response.status(400).json({ error: 'Identifiant de séance invalide.' });
+  }
+
+  const { rows } = await pool.query(
+    `SELECT m.id, m.ancienne_date_heure, m.nouvelle_date_heure,
+            m.motif, m.creee_le,
+            COUNT(n.id)::int AS total,
+            COUNT(n.id) FILTER (WHERE n.statut = 'envoye')::int AS envoyes,
+            COUNT(n.id) FILTER (WHERE n.statut = 'erreur')::int AS echecs,
+            COUNT(n.id) FILTER (WHERE n.statut IN ('en_attente', 'en_cours'))::int AS en_attente
+     FROM modification_seance m
+     LEFT JOIN notification_modification_seance n
+       ON n.modification_id = m.id
+     WHERE m.seance_id = $1
+     GROUP BY m.id
+     ORDER BY m.creee_le DESC`,
+    [request.params.id]
+  );
+
+  response.json({ modifications: rows });
+}));
+
+
+app.patch('/api/gestion/seances/:id', requireAuth, requireManager, asyncRoute(async (request, response) => {
+  if (typeof request.params.id !== 'string' || !/^[1-9]\d*$/.test(request.params.id)) {
+    return response.status(400).json({ error: 'Identifiant de séance invalide.' });
+  }
+
+  const { dateHeure, motif } = request.body ?? {};
+
+  if (
+    typeof dateHeure !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?(Z|[+-]\d{2}:\d{2})$/.test(dateHeure)
+  ) {
+    return response.status(400).json({
+      error: 'Une date avec fuseau horaire est requise.'
+    });
+  }
+
+  const date = new Date(dateHeure);
+
+  if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
+    return response.status(400).json({
+      error: 'La nouvelle date doit être dans le futur.'
+    });
+  }
+
+  if (
+    motif !== undefined &&
+    (typeof motif !== 'string' || motif.length > 500)
+  ) {
+    return response.status(400).json({
+      error: 'Le motif ne doit pas dépasser 500 caractères.'
+    });
+  }
+
+  const client = await pool.connect();
+
+  let modificationId: number;
+  let destinataires = 0;
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `SELECT s.id, s.date_heure, s.statut
+       FROM seance s
+       WHERE s.id = $1
+       FOR UPDATE OF s`,
+      [request.params.id]
+    );
+
+    const seance = rows[0];
+
+    if (!seance) {
+      await client.query('ROLLBACK');
+      return response.status(404).json({
+        error: 'Séance introuvable.'
+      });
+    }
+
+    if (
+      seance.statut !== 'ouverte' ||
+      new Date(seance.date_heure).getTime() <= Date.now()
+    ) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({
+        error: 'Seules les séances ouvertes et à venir peuvent être modifiées.'
+      });
+    }
+
+    if (new Date(seance.date_heure).getTime() === date.getTime()) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({
+        error: 'La date n’a pas changé.'
+      });
+    }
+
+    await client.query(
+      'UPDATE seance SET date_heure = $1 WHERE id = $2',
+      [date, seance.id]
+    );
+
+    const { rows: modifications } = await client.query(
+      `INSERT INTO modification_seance
+       (seance_id, ancienne_date_heure, nouvelle_date_heure, motif, modifiee_par)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [
+        seance.id,
+        seance.date_heure,
+        date,
+        motif?.trim() || null,
+        request.user!.id
+      ]
+    );
+
+    modificationId = Number(modifications[0].id);
+
+    const result = await client.query(
+      `INSERT INTO notification_modification_seance
+       (modification_id, reservation_id, courriel, nom_client, code_billet, places)
+       SELECT
+         $1,
+         r.id,
+         u.courriel,
+         u.nom,
+         r.code_billet,
+         COALESCE(
+           STRING_AGG(
+             p.rangee || p.numero::text,
+             ', '
+             ORDER BY p.rangee, p.numero
+           ),
+           ''
+         )
+       FROM reservation r
+       JOIN utilisateur u ON u.id = r.utilisateur_id
+       LEFT JOIN reservation_place rp
+         ON rp.reservation_id = r.id AND rp.active = TRUE
+       LEFT JOIN place_seance ps
+         ON ps.id = rp.place_seance_id
+       LEFT JOIN place p
+         ON p.id = ps.place_id
+       WHERE r.seance_id = $2
+         AND r.statut = 'confirmee'
+       GROUP BY r.id, u.id
+       RETURNING id`,
+      [modificationId, seance.id]
+    );
+
+    destinataires = result.rowCount ?? 0;
+
+    await client.query('COMMIT');
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (destinataires > 0) {
+    void deliverSessionModificationNotifications().catch((error) => {
+      console.error(
+        'Erreur de traitement des courriels de modification.',
+        error
+      );
+    });
+  }
+
+  response.json({
+    success: true,
+    modificationId,
+    destinataires,
+    message: 'Séance modifiée. Notifications enregistrées pour envoi.'
+  });
+}));
+
+
+app.post('/api/gestion/seances/:id/notifications/reessayer', requireAuth, requireManager, asyncRoute(async (request, response) => {
+  if (typeof request.params.id !== 'string' || !/^[1-9]\d*$/.test(request.params.id)) {
+    return response.status(400).json({
+      error: 'Identifiant de séance invalide.'
+    });
+  }
+
+  const { rowCount } = await pool.query(
+    `UPDATE notification_modification_seance n
+     SET
+       statut = 'en_attente',
+       tentatives = 0,
+       prochain_essai_a = NOW(),
+       erreur = NULL
+     FROM modification_seance m
+     WHERE n.modification_id = m.id
+       AND m.seance_id = $1
+       AND n.statut = 'erreur'`,
+    [request.params.id]
+  );
+
+  if (rowCount) {
+    void deliverSessionModificationNotifications().catch((error) => {
+      console.error('Impossible de relancer les notifications.', error);
+    });
+  }
+
+  response.json({
+    relancees: rowCount ?? 0
+  });
+}));
+
+
 /* =========================
    CRÉATION D'UNE SÉANCE
 ========================= */
@@ -1195,6 +1436,15 @@ async function start() {
   await seed();
   await seedInitialManager();
   await seedDemoSpectator();
+  void deliverSessionModificationNotifications().catch((error) => {
+  console.error('Impossible de traiter les courriels en attente.', error);
+});
+
+setInterval(() => {
+  void deliverSessionModificationNotifications().catch((error) => {
+    console.error('Impossible de traiter les courriels en attente.', error);
+  });
+}, 30000).unref();
   setInterval(async () => {
 
     try {

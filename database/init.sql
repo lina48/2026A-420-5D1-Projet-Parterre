@@ -372,3 +372,38 @@ CREATE INDEX IF NOT EXISTS idx_place_seance_zone
     seance_id,
     zone
   );
+
+CREATE TABLE IF NOT EXISTS modification_seance (
+  id BIGSERIAL PRIMARY KEY,
+  seance_id BIGINT NOT NULL REFERENCES seance(id) ON DELETE CASCADE,
+  ancienne_date_heure TIMESTAMPTZ NOT NULL,
+  nouvelle_date_heure TIMESTAMPTZ NOT NULL,
+  motif VARCHAR(500),
+  modifiee_par BIGINT NOT NULL REFERENCES utilisateur(id) ON DELETE RESTRICT,
+  creee_le TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (ancienne_date_heure <> nouvelle_date_heure)
+);
+
+CREATE TABLE IF NOT EXISTS notification_modification_seance (
+  id BIGSERIAL PRIMARY KEY,
+  modification_id BIGINT NOT NULL REFERENCES modification_seance(id) ON DELETE CASCADE,
+  reservation_id BIGINT NOT NULL REFERENCES reservation(id) ON DELETE RESTRICT,
+  courriel VARCHAR(255) NOT NULL,
+  nom_client VARCHAR(120) NOT NULL,
+  code_billet VARCHAR(50) NOT NULL,
+  places TEXT NOT NULL,
+  statut VARCHAR(20) NOT NULL DEFAULT 'en_attente'
+    CHECK (statut IN ('en_attente', 'en_cours', 'envoye', 'erreur')),
+  tentatives INTEGER NOT NULL DEFAULT 0,
+  prochain_essai_a TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  traitement_commence_a TIMESTAMPTZ,
+  envoye_le TIMESTAMPTZ,
+  erreur TEXT,
+  UNIQUE (modification_id, reservation_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_modification_seance_seance
+  ON modification_seance (seance_id, creee_le DESC);
+
+CREATE INDEX IF NOT EXISTS idx_notif_modification_queue
+  ON notification_modification_seance (statut, prochain_essai_a);

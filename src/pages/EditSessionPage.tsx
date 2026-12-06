@@ -155,9 +155,7 @@ export default function EditSessionPage({ user }: Props) {
       </Link>
 
       <h1>Modifier une séance</h1>
-      <p className="edit-session-subtitle">
-        Modifiez la date ou l'heure sans annuler les billets déjà achetés.
-      </p>
+      
 
       {loading ? (
         <p>Chargement…</p>
