@@ -3,6 +3,10 @@
 services:
   app:
     ports: !reset []
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET est obligatoire en production}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD est obligatoire en production}
+      DEMO_SPECTATOR_PASSWORD: ${DEMO_SPECTATOR_PASSWORD:?DEMO_SPECTATOR_PASSWORD est obligatoire en production}
 
   mailpit:
     # L'interface de Mailpit reste sur le serveur : on la consulte par un tunnel SSH.
