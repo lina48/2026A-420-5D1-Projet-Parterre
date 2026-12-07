@@ -457,6 +457,89 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
   accent-color: var(--gold);
 }
 
+.student-discount-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.student-discount-option input {
+  width: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin-top: 2px;
+  accent-color: var(--gold);
+}
+
+.student-discount-option span,
+.student-discount-entry {
+  display: grid;
+  gap: 6px;
+}
+
+.student-discount-option strong,
+.student-discount-entry label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.student-discount-option small,
+.student-discount-entry small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.student-discount-entry {
+  margin: 16px 0;
+}
+
+.student-discount-entry input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.student-discount-entry select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.student-discount-entry input:focus {
+  border-color: var(--gold);
+  outline: none;
+}
+
+.student-discount-entry select:focus {
+  border-color: var(--gold);
+  outline: none;
+}
+
+.student-discount-total strong {
+  color: var(--gold);
+}
+
+.student-seat-pill {
+  border-color: var(--gold);
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+
 .payment-actions {
   display: grid;
   grid-template-columns: 1fr 1.7fr;

@@ -34,6 +34,7 @@ type Seance = {
   capacite: number;
   disponible: number;
   remplissage: number;
+  rabais_etudiant: boolean;
 };
 
 type DashboardData = {
@@ -59,6 +60,8 @@ export default function DashboardPage({ user }: Props) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [discountError, setDiscountError] = useState('');
+  const [savingDiscountFor, setSavingDiscountFor] = useState<number | null>(null);
 
   useEffect(() => {
     if (!user || user.role !== 'gestionnaire') {
@@ -83,6 +86,27 @@ export default function DashboardPage({ user }: Props) {
       setError((err as Error).message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function updateStudentDiscount(seanceId: number, rabaisEtudiant: boolean) {
+    setDiscountError('');
+    setSavingDiscountFor(seanceId);
+    try {
+      await api<{ rabaisEtudiant: boolean }>(`/api/seances/${seanceId}/tarif-etudiant`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rabaisEtudiant })
+      });
+      setData((current) => current && ({
+        ...current,
+        seances: current.seances.map((seance) =>
+          seance.id === seanceId ? { ...seance, rabais_etudiant: rabaisEtudiant } : seance
+        )
+      }));
+    } catch (err) {
+      setDiscountError((err as Error).message);
+    } finally {
+      setSavingDiscountFor(null);
     }
   }
 
@@ -411,6 +435,7 @@ export default function DashboardPage({ user }: Props) {
                 <th>PLACES</th>
                 <th>DISPO</th>
                 <th>REMPLISSAGE</th>
+                <th>RÉDUCTION ÉTUDIANTE</th>
               </tr>
 
             </thead>
@@ -493,6 +518,19 @@ export default function DashboardPage({ user }: Props) {
 
                   </td>
 
+                  <td>
+                    <label className="payment-checkbox student-discount-toggle">
+                      <input
+                        type="checkbox"
+                        checked={seance.rabais_etudiant}
+                        disabled={savingDiscountFor !== null}
+                        aria-label={`Activer la réduction étudiante de 20 % pour ${seance.titre}`}
+                        onChange={(event) => void updateStudentDiscount(seance.id, event.target.checked)}
+                      />
+                      <span>20 %</span>
+                    </label>
+                  </td>
+
                 </tr>
 
               ))}
@@ -502,6 +540,8 @@ export default function DashboardPage({ user }: Props) {
           </table>
 
         </div>
+
+        {discountError && <p className="form-error" role="alert">{discountError}</p>}
 
       </div>
 
