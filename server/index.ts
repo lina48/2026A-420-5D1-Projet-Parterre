@@ -1070,6 +1070,14 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
 
 }));
 
+async function annoncerPresence(salle: string) {
+  try {
+    const connexions = await io.in(salle).fetchSockets();
+    io.to(salle).emit('place:presence', { total: connexions.length });
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 io.on('connection', (socket) => {
 
@@ -1079,19 +1087,18 @@ io.on('connection', (socket) => {
       const salle = `seance:${id}`;
       socket.join(salle);
 
-      try {
-        const connexions = await io.in(salle).fetchSockets();
-        io.to(salle).emit('place:presence', { total: connexions.length });
-      } catch (error) {
-        console.error(error);
-      }
+      await annoncerPresence(salle);
     }
   );
 
   socket.on(
     'seance:quitter',
-    (id: string | number) =>
-      socket.leave(`seance:${id}`)
+    async (id: string | number) => {
+      const salle = `seance:${id}`;
+      socket.leave(salle);
+
+      await annoncerPresence(salle);
+    }
   );
 
 });

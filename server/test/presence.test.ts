@@ -46,3 +46,24 @@ test('présence : une personne qui rejoint une séance voit 1', async () => {
     socket.disconnect();
   }
 });
+
+test("présence : le nombre redescend quand une personne quitte la séance", async () => {
+  const premier = await connecter();
+  const deuxieme = await connecter();
+  try {
+    const vuParPremier = ecouter(premier, "place:presence");
+    premier.emit("seance:rejoindre", 1);
+    assert.deepEqual(await vuParPremier, { total: 1 });
+
+    const arrivee = ecouter(premier, "place:presence");
+    deuxieme.emit("seance:rejoindre", 1);
+    assert.deepEqual(await arrivee, { total: 2 });
+
+    const depart = ecouter(premier, "place:presence");
+    deuxieme.emit("seance:quitter", 1);
+    assert.deepEqual(await depart, { total: 1 });
+  } finally {
+    premier.disconnect();
+    deuxieme.disconnect();
+  }
+});
