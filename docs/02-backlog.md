@@ -29,7 +29,7 @@ pour qu'un échec technique reste rattrapable).
 | #11 | Valider un billet à l'entrée de la salle | Exploitation | 5 | 2 | Karel |
 | #12 | Modifier ou annuler une séance déjà vendue | Programmation | 3 | 3 | Karel |
 | #13 | Suivre le remplissage d'une séance en direct | Exploitation | 5 | 3 | Karel |
-| #14 | Confier le rôle de gestionnaire à un membre du personnel | Comptes et rôles | 3 | 3 | Alexander |
+| #14 | Confier le rôle de gestionnaire à un membre du personnel | Comptes et rôles | 3 | Hors sprint 3 | Alexander |
 | #80 | Voir qui consulte la même séance en direct | Sélection en direct | 3 | 3 | Alexander |
 
 ## Autres récits et travaux
@@ -46,7 +46,7 @@ pour qu'un échec technique reste rattrapable).
 | À préciser | #70 — Assistance après cinq minutes d'inactivité et suggestions de séances | Hors sprint 3 | À estimer |
 | À préciser | #71 — Données structurées et schéma ouvert pour les séances; hébergement sur Azure | 3 | 5 |
 
-Les estimations de #12, #16, #19, #20, #69 et #71 et leurs critères détaillés restent à valider en équipe. #70 ne fait pas partie du sprint 3. Voir `04-sprints.md` pour le périmètre prévu.
+Les estimations de #16, #19, #20, #69 et #71 et les critères détaillés de #12 restent à valider en équipe. #70 ne fait pas partie du sprint 3. Voir `04-sprints.md` pour le périmètre prévu.
 
 **Hors portée (`won't`)** : paiement réel par carte (#21, l'étape de paiement est simulée), application mobile native (#22) et salles à placement libre non numéroté (#23).
 

@@ -51,16 +51,16 @@
 | [#80](https://github.com/lina48/2026A-420-5D1-Projet-Parterre/issues/80) | Voir qui consulte la même séance en direct | Sélection en direct | 3 | Alexander |
 | | **Total estimé** | | **40** | |
 
-Les estimations suivantes et leurs critères restent à valider en équipe :
+Les critères des récits suivants restent à préciser; les estimations de #16, #19, #20, #69 et #71 restent à valider en équipe :
 
-- **#12 : 3 points** — modification ou annulation d'une séance vendue; préciser le traitement des billets, des spectateurs et des éventuels remboursements.
+- **#12 : 3 points** — Karel confirme cette estimation : la création de séances existe déjà; il reste à ajouter les options de modification ou d'annulation, ce qui limite le travail à un ajustement de l'existant. Préciser le traitement des billets, des spectateurs et des éventuels remboursements.
 - **#16 : 3 points** — filtres par salle et date et vérification de leur interaction avec le genre; ces filtres sont déjà présents dans l'interface et leur validation reste à confirmer.
 - **#19 : 3 points** — réservation et blocage de places pour un groupe, sans algorithme de placement; la disponibilité reste à vérifier.
 - **#20 : 5 points** — éditeur interactif, validation et enregistrement des plans, avec effet à définir sur les séances vendues.
 - **#69 : 5 points** — préparation de données autorisées et persistance sans perte des réservations; le seed et le volume existent déjà, mais les horaires actuels restent fictifs.
 - **#71 : 5 points** — données structurées, description de l'API et déploiement Azure, avec une incertitude sur l'environnement et les secrets.
 
-Ces points représentent le périmètre de chaque récit, pas une mesure du travail restant ou des points livrés. Les dix récits ont été désignés prioritaires, mais leur total dépasse la capacité indicative : le périmètre doit encore être arbitré.
+Ces points représentent le périmètre de chaque récit, pas une mesure du travail restant ou des points livrés. Les dix récits totalisent 40 points pour une capacité indicative de 15 points : ce périmètre candidat ne peut pas être pris comme engagement. L'équipe doit retirer des récits selon l'ordre d'abandon ci-dessous et confirmer un engagement compatible avec sa capacité.
 
 Le périmètre de 37 points initialement retenu vise à améliorer le projet et à déployer une version suffisamment complète et performante, avec des fonctions utiles aux spectateurs et aux gestionnaires. L'ajout obligatoire de la présence en direct (#80) porte ce périmètre à 40 points. Cette ambition explique le choix des récits, mais ne garantit ni leur réalisation dans le temps disponible ni le niveau de performance obtenu.
 
@@ -83,18 +83,18 @@ Le périmètre de 37 points initialement retenu vise à améliorer le projet et 
 
 | Élément | Sprint 1 | Sprint 2 | Sprint 3 |
 |---|---|---|---|
-| Durée | 3 semaines | 3 semaines | 41 jours, soit environ 5,86 semaines |
+| Durée | 3 semaines | 3 semaines | 41 jours calendaires; capacité calculée sur 4 semaines selon l'énoncé |
 | Blocs de cours | 6 × 3 h = 18 h | 6 × 3 h = 18 h | À confirmer selon le calendrier réel |
 | Travail personnel (3 h/semaine) | 9 h | 9 h | À confirmer selon les disponibilités réelles |
 | Total par personne | 27 h | 27 h | À confirmer |
 | Équipe de 4 | 108 h-personne | 108 h-personne | À confirmer |
 | Moins rituels, coordination, revues (20 %) | **86 h** | **86 h** | À confirmer |
 
-La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2, soit une moyenne de 11 points par sprint de trois semaines. Du 30 octobre au 10 décembre 2026, la durée prévue est de 41 jours, soit environ 5,86 semaines. Sur cette durée, la capacité indicative est d'environ **21,5 points** (11 × 41 ÷ 21). Les **40 points** du périmètre envisagé la dépassent d'environ **18,5 points**. Cette projection suppose une disponibilité comparable aux sprints précédents et n'est pas une garantie. Le total n'est pas une estimation du travail restant : #16 et #69 sont déjà partiellement réalisés. L'équipe doit confirmer l'état des récits, les disponibilités et les estimations, puis arbitrer le périmètre selon l'ordre d'abandon.
+La vélocité mesurée était de 5 points au sprint 1 et de 17 points au sprint 2, soit une moyenne de 11 points par sprint de trois semaines. Selon la formule de l'énoncé, la capacité indicative du sprint 3 est calculée sur quatre semaines : **11 × 4 ÷ 3 ≈ 15 points**. La période du 30 octobre au 10 décembre 2026 compte 41 jours calendaires, mais n'est pas utilisée dans ce calcul. Les **40 points** du périmètre envisagé dépassent donc la capacité d'environ **25 points**. Cette projection suppose une disponibilité comparable aux sprints précédents et n'est pas une garantie. Le total n'est pas une estimation du travail restant : #16 et #69 sont déjà partiellement réalisés. L'équipe doit confirmer l'état des récits, les disponibilités et les estimations, puis réduire le périmètre selon l'ordre d'abandon.
 
 ## Ordre d'abandon
 
-Si la capacité se révèle insuffisante, nous retirons les récits dans cet ordre, du premier sacrifié au dernier.
+La capacité indicative est inférieure au périmètre candidat. Nous retirons donc les récits dans cet ordre, du premier sacrifié au dernier, avant de confirmer l'engagement du sprint.
 
 | Sprint | Ordre | Justification |
 |---|---|---|
