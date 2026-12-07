@@ -1086,6 +1086,7 @@ io.on('connection', (socket) => {
     async (id: string | number) => {
       const salle = `seance:${id}`;
       socket.join(salle);
+      socket.data.salle = salle;
 
       await annoncerPresence(salle);
     }
@@ -1100,6 +1101,13 @@ io.on('connection', (socket) => {
       await annoncerPresence(salle);
     }
   );
+
+  socket.on('disconnect', async () => {
+    const salle = socket.data.salle;
+    if (salle) {
+      await annoncerPresence(salle);
+    }
+  });
 
 });
 
