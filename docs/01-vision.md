@@ -91,6 +91,17 @@ En tant que spectateur qui confirme une réservation, je veux recevoir mon bille
 - Le billet reçu correspond à la réservation confirmée et peut être vérifié à l'entrée.
 - Si la réservation n'est pas confirmée, aucun courriel ne présente un billet comme valide.
 
+### Récit #15 — Obtenir la réduction étudiante
+
+En tant que spectateur étudiant, je veux saisir mon matricule lors de la réservation afin d'obtenir une réduction de 20 % sur les places d'une séance admissible.
+
+**Critères d'acceptation**
+- Le gestionnaire peut activer ou désactiver la réduction étudiante lors de la création ou de la modification d'une séance.
+- Si la réduction est activée pour la séance, le spectateur peut saisir son matricule étudiant pendant la réservation et la réduction de 20 % est appliquée au prix des places.
+- Le prix réduit et le montant de la réduction sont visibles avant la confirmation de la réservation.
+- Si la réduction n'est pas activée pour la séance, aucun matricule ne donne droit à cette réduction.
+- Aucun code promo distinct n'est demandé.
+
 ## 6. Objectif
 
 L'objectif du projet est de rendre la réservation de sièges plus simple, claire et fiable pour les spectateurs tout en fournissant au gérant les outils nécessaires pour gérer les séances, les salles et leur occupation.

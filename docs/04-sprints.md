@@ -41,7 +41,7 @@
 |---|---|---|---|---|
 | #12 | Modifier ou annuler une séance déjà vendue | Programmation | 3 | Karel |
 | #13 | Suivre le remplissage d'une séance en direct | Exploitation | 5 | Karel |
-| #15 | Choisir un tarif réduit, par exemple étudiant | Réservation et billets | 5 | Lina |
+| #15 | Obtenir 20 % de réduction étudiante avec un matricule, activable par séance | Réservation et billets | 5 | Lina |
 | #18 | Exporter en CSV les places vendues d'une séance | Exploitation | 3 | Karel |
 | #16 | Compléter les filtres par salle et date; le filtre par genre existe déjà | Programmation | 3 | Lina |
 | #69 | Préparer des données réelles et conserver les données dans Docker | Données et déploiement | 5 | Alexander |
@@ -69,7 +69,7 @@ Le périmètre de 37 points initialement retenu vise à améliorer le projet et 
 - **#18 — Export des ventes.** Le gestionnaire exporte les places vendues d'une séance en CSV, lisible dans Excel ou LibreOffice. Chaque ligne contient la séance, le numéro de place, la référence de commande et le prix payé. Définir les règles pour les réservations annulées et les remboursements.
 - **#12 — Modification ou annulation d'une séance vendue.** Le gestionnaire peut modifier ou annuler une séance ayant déjà des réservations. Préciser avant réalisation le traitement des billets, des spectateurs concernés et des éventuels remboursements.
 - **#13 — Remplissage en direct.** Le gestionnaire voit les places vendues, la capacité et le pourcentage de remplissage; les changements sont actualisés sans recharger la page en réutilisant le canal temps réel de #6. Définir le traitement des places bloquées, retenues et annulées.
-- **#15 — Tarif réduit.** Le spectateur peut choisir un tarif réduit, notamment étudiant, avec la saisie éventuelle d'un code permanent. Définir les critères d'admissibilité, la méthode de vérification et la protection des données avant de retenir cette méthode.
+- **#15 — Réduction étudiante.** Le gestionnaire peut activer ou désactiver une réduction de 20 % lors de la création ou de la modification d'une séance. Pour une séance admissible, le spectateur saisit son matricule étudiant pendant la réservation; le prix réduit et le montant de la réduction sont affichés avant confirmation. Aucun code promo distinct n'est utilisé.
 - **#16 — Filtres.** Compléter la recherche par salle de cinéma ou de théâtre et par date, en conservant le filtre par genre existant.
 - **#69 — Données réelles et volume Docker.** Préparer des films, salles et séances réels à partir de sources autorisées, puis conserver les données dans le volume PostgreSQL de Docker entre les redémarrages. Prévoir une méthode de mise à jour qui ne remplace pas les réservations existantes; la suppression du volume reste destructive.
 - **#20 — Éditeur de salle.** Permettre au gestionnaire de dessiner un plan de salle par glisser-déposer, de l'enregistrer et de le réutiliser. Définir les règles de validation et l'effet des modifications sur les séances déjà vendues.
