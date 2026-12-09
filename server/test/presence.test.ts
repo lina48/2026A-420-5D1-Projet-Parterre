@@ -88,3 +88,25 @@ test("présence : le nombre redescend quand une personne ferme son onglet", asyn
     deuxieme.disconnect();
   }
 });
+
+/** Rejoint une séance et attend la réponse du serveur, ou undefined après 3 secondes. */
+function rejoindre(socket: Socket, id: unknown) {
+  return new Promise<any>((resolve) => {
+    const minuterie = setTimeout(() => resolve(undefined), 3000);
+    socket.emit("seance:rejoindre", id, (reponse: unknown) => {
+      clearTimeout(minuterie);
+      resolve(reponse);
+    });
+  });
+}
+
+test("présence : un id de séance invalide est refusé", async () => {
+  const socket = await connecter();
+  try {
+    for (const id of ["abc", -1, 0, 1.5, 999999999]) {
+      assert.deepEqual(await rejoindre(socket, id), { ok: false });
+    }
+  } finally {
+    socket.disconnect();
+  }
+});

@@ -1079,22 +1079,41 @@ async function annoncerPresence(salle: string) {
   }
 }
 
+async function seanceExiste(id: unknown) {
+  if (typeof id !== 'string' && typeof id !== 'number') return false;
+  if (!/^[1-9]\d*$/.test(String(id)) || !Number.isSafeInteger(Number(id))) return false;
+  const { rows } = await pool.query('SELECT id FROM seance WHERE id = $1', [id]);
+  return rows.length > 0;
+}
+
 io.on('connection', (socket) => {
 
   socket.on(
     'seance:rejoindre',
-    async (id: string | number) => {
-      const salle = `seance:${id}`;
-      socket.join(salle);
-      socket.data.salle = salle;
+    async (id: unknown, repondre?: (reponse: { ok: boolean }) => void) => {
+      try {
+        if (!(await seanceExiste(id))) {
+          repondre?.({ ok: false });
+          return;
+        }
 
-      await annoncerPresence(salle);
+        const salle = `seance:${id}`;
+        socket.join(salle);
+        socket.data.salle = salle;
+        repondre?.({ ok: true });
+
+        await annoncerPresence(salle);
+      } catch (error) {
+        console.error(error);
+      }
     }
   );
 
   socket.on(
     'seance:quitter',
-    async (id: string | number) => {
+    async (id: unknown) => {
+      if (typeof id !== 'string' && typeof id !== 'number') return;
+
       const salle = `seance:${id}`;
       socket.leave(salle);
 
