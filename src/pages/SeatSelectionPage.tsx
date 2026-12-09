@@ -34,6 +34,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   const [remaining, setRemaining] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [presence, setPresence] = useState<number | null>(null);
   const seatVersion = useRef(0);
   const refreshVersion = useRef(0);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -71,6 +72,10 @@ export default function SeatSelectionPage({ user, notify }: Props) {
     };
 
     socket.on('connect', synchronizeSeats);
+
+    socket.on('place:presence', (message: { total: number }) => {
+      setPresence(message.total);
+    });
 
     socket.on('place:etat_change', (change: {
       id: number;
@@ -409,7 +414,13 @@ export default function SeatSelectionPage({ user, notify }: Props) {
             <span className="live-pulse" />
             PLAN EN DIRECT
           </span>
-
+          {presence !== null && (
+            <span className="presence-count">
+              {presence === 1
+                ? '1 personne consulte cette séance'
+                : `${presence} personnes consultent cette séance`}
+            </span>
+          )}
           {expiry && (
             <span className={`hold-timer ${remaining <= 60 ? 'urgent' : ''}`}>
               <Clock3 size={14} />
