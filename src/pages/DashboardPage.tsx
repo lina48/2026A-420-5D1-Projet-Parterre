@@ -60,31 +60,57 @@ export default function DashboardPage({ user }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!user || user.role !== 'gestionnaire') {
-      navigate('/');
-      return;
+  
+useEffect(() => {
+  if (!user || user.role !== 'gestionnaire') {
+    navigate('/');
+    return;
+  }
+
+  void loadDashboard();
+
+  const interval = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void loadDashboard(true);
     }
+  }, 10000);
 
-    loadDashboard();
-  }, [user, navigate]);
+  return () => {
+    window.clearInterval(interval);
+  };
+}, [user, navigate]);
 
-  async function loadDashboard() {
-    try {
+
+  
+async function loadDashboard(silent = false) {
+  try {
+    if (!silent) {
       setLoading(true);
       setError('');
+    }
 
-      const result = await api<DashboardData>(
-        '/api/gestion/dashboard'
-      );
+    const result = await api<DashboardData>(
+      '/api/gestion/dashboard'
+    );
 
-      setData(result);
-    } catch (err) {
+    setData(result);
+    setError('');
+  } catch (err) {
+    if (!silent) {
       setError((err as Error).message);
-    } finally {
+    } else {
+      console.error(
+        'Erreur lors de l’actualisation automatique du dashboard.',
+        err
+      );
+    }
+  } finally {
+    if (!silent) {
       setLoading(false);
     }
   }
+}
+
 
   if (!user || user.role !== 'gestionnaire') {
     return null;
@@ -211,7 +237,7 @@ export default function DashboardPage({ user }: Props) {
           </strong>
 
           <small className="positive">
-            Moyenne des séances
+            Remplissage des séances à venir
           </small>
 
         </article>

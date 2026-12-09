@@ -685,23 +685,28 @@ app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async 
            AND r.statut = 'confirmee'
        )::int AS billets_vendus,
 
-       COALESCE((
-         SELECT ROUND(
-           100.0 *
-           COUNT(*) FILTER (
-             WHERE ps.etat = 'vendue'
-               AND ps.zone <> 'bloque'
-           )
-           /
-           NULLIF(
-             COUNT(*) FILTER (
-               WHERE ps.zone <> 'bloque'
-             ),
-             0
-           )
-         )
-         FROM place_seance ps
-       ), 0)::int AS taux_remplissage,
+       
+COALESCE((
+  SELECT ROUND(
+    100.0 *
+    COUNT(*) FILTER (
+      WHERE ps.etat = 'vendue'
+        AND ps.zone <> 'bloque'
+    )
+    /
+    NULLIF(
+      COUNT(*) FILTER (
+        WHERE ps.zone <> 'bloque'
+      ),
+      0
+    )
+  )
+  FROM place_seance ps
+  JOIN seance s ON s.id = ps.seance_id
+  WHERE s.statut = 'ouverte'
+    AND s.date_heure > NOW()
+), 0)::int AS taux_remplissage,
+
 
        (
          SELECT COUNT(*)
