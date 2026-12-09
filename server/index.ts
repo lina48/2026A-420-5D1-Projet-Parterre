@@ -995,24 +995,35 @@ app.patch('/api/gestion/seances/:id', requireAuth, requireManager, asyncRoute(as
     return response.status(400).json({ error: 'Identifiant de séance invalide.' });
   }
 
-  const { dateHeure, motif } = request.body ?? {};
+  
+const { dateHeure, motif } = request.body ?? {};
 
-  if (
-    typeof dateHeure !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?(Z|[+-]\d{2}:\d{2})$/.test(dateHeure)
-  ) {
-    return response.status(400).json({
-      error: 'Une date avec fuseau horaire est requise.'
-    });
-  }
+if (
+  typeof dateHeure !== 'string' ||
+  !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/.test(dateHeure)
+) {
+  return response.status(400).json({
+    error: 'Le format de la date est invalide.',
+  });
+}
 
-  const date = new Date(dateHeure);
+const date = new Date(dateHeure);
 
-  if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
-    return response.status(400).json({
-      error: 'La nouvelle date doit être dans le futur.'
-    });
-  }
+if (
+  !Number.isFinite(date.getTime()) ||
+  date.toISOString() !== dateHeure
+) {
+  return response.status(400).json({
+    error: 'La date fournie est impossible ou invalide.',
+  });
+}
+
+if (date.getTime() <= Date.now()) {
+  return response.status(400).json({
+    error: 'La nouvelle date doit être dans le futur.',
+  });
+}
+
 
   if (
     motif !== undefined &&
