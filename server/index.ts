@@ -478,7 +478,9 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
           Number(seat.position_x) - Number(previous.position_x),
           Number(seat.position_y) - Number(previous.position_y)
         );
-        return Number.isFinite(distance) && distance <= 2.5;
+        return Number.isFinite(distance)
+          && distance <= 8
+          && Math.abs(Number(seat.position_y) - Number(previous.position_y)) <= 2;
       }
       return true;
     });
@@ -874,10 +876,6 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
        JOIN film f ON f.id = s.film_id
        JOIN utilisateur u ON u.id = r.utilisateur_id
        WHERE r.code_billet = $1
-         AND NOT EXISTS (
-           SELECT 1 FROM reservation_place rp
-           WHERE rp.reservation_id = r.id AND rp.code_billet IS NOT NULL
-         )
        FOR UPDATE OF r`,
       [code]
     );
@@ -906,6 +904,20 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       return response.status(409).json({ error: 'Cette séance est déjà passée.' });
     }
 
+    const { rows: individuallyValidatedRows } = await client.query(
+      `SELECT 1 FROM reservation_place
+       WHERE reservation_id = $1 AND active = TRUE AND valide_le IS NOT NULL
+       LIMIT 1 FOR UPDATE`,
+      [reservation.id]
+    );
+    if (individuallyValidatedRows.length) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({
+        error: 'Un billet individuel de cette réservation a déjà été utilisé.',
+        billet: reservation
+      });
+    }
+
     const { rows: validatedRows } = await client.query(
       `UPDATE reservation
        SET valide_le = NOW(), valide_par_utilisateur_id = $1
@@ -918,6 +930,13 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       await client.query('ROLLBACK');
       return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
     }
+
+    await client.query(
+      `UPDATE reservation_place
+       SET valide_le = NOW(), valide_par_utilisateur_id = $1
+       WHERE reservation_id = $2 AND active = TRUE AND valide_le IS NULL`,
+      [request.user!.id, reservation.id]
+    );
 
     await client.query('COMMIT');
     response.json({
