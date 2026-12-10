@@ -11,6 +11,7 @@ let serveur: Serveur;
 let seanceId: number;
 let placesLibres: number[];
 let dateOriginale: Date;
+let rabaisEtudiantOriginal: boolean;
 const placesUtilisees = new Set<number>();
 const courriers: Courrier[] = [];
 let smtp: Server;
@@ -83,8 +84,18 @@ async function retenir(jeton: string, placeId: number) {
   return serveur.request('POST', `/api/seances/${seanceId}/places/${placeId}/retenir`, undefined, jeton);
 }
 
-async function reserver(jeton: string, placeIds: number[]) {
-  return serveur.request('POST', '/api/reservations', { seanceId, placeIds }, jeton);
+async function reserver(
+  jeton: string,
+  placeIds: number[],
+  matriculeEtudiant?: string,
+  placeEtudianteId?: number
+) {
+  return serveur.request('POST', '/api/reservations', {
+    seanceId,
+    placeIds,
+    ...(matriculeEtudiant === undefined ? {} : { matriculeEtudiant }),
+    ...(placeEtudianteId === undefined ? {} : { placeEtudianteId })
+  }, jeton);
 }
 
 async function etatDeLaPlace(placeId: number) {
@@ -137,8 +148,9 @@ before(async () => {
   seanceId = Number(liste.seances[0].id);
   const { donnees: plan } = await serveur.request('GET', `/api/seances/${seanceId}/plan`);
   placesLibres = plan.places.filter((place: any) => place.etat === 'libre').map((place: any) => Number(place.id));
-  const [seance] = await requete('SELECT date_heure FROM seance WHERE id = $1', [seanceId]);
+  const [seance] = await requete('SELECT date_heure, rabais_etudiant FROM seance WHERE id = $1', [seanceId]);
   dateOriginale = seance.date_heure;
+  rabaisEtudiantOriginal = seance.rabais_etudiant;
 });
 
 after(async () => {
@@ -155,7 +167,10 @@ after(async () => {
       [ids]
     );
   }
-  await requete('UPDATE seance SET date_heure = $1 WHERE id = $2', [dateOriginale, seanceId]);
+  await requete(
+    'UPDATE seance SET date_heure = $1, rabais_etudiant = $2 WHERE id = $3',
+    [dateOriginale, rabaisEtudiantOriginal, seanceId]
+  );
   await serveur.close();
   await new Promise((resolve) => smtp.close(resolve));
 });
@@ -355,5 +370,43 @@ test('WebSocket : une autre séance ne reçoit pas les changements', async () =>
     assert.equal(await evenement, undefined);
   } finally {
     socket.disconnect();
+  }
+});
+
+test('le matricule valide applique 20 % à une seule place et le format invalide est refusé', async () => {
+  await requete('UPDATE seance SET rabais_etudiant = TRUE WHERE id = $1', [seanceId]);
+  try {
+    const { jeton } = await creerCompte();
+    const ids = prendrePlaces(2);
+    await Promise.all(ids.map((id) => retenir(jeton, id)));
+
+    const places = await requete(
+      'SELECT id, prix FROM place_seance WHERE id = ANY($1::bigint[])',
+      [ids]
+    );
+    const placeEtudianteId = ids[0];
+    const prixEtudiantCentimes = Math.round(
+      Number(places.find((place: any) => Number(place.id) === placeEtudianteId).prix) * 100
+    );
+    const sousTotalCentimes = places.reduce(
+      (total: number, place: any) => total + Math.round(Number(place.prix) * 100),
+      0
+    );
+
+    const formatInvalide = await reserver(jeton, ids, '123', placeEtudianteId);
+    assert.equal(formatInvalide.status, 400);
+
+    const { status, donnees } = await reserver(jeton, ids, ' e1234567 ', placeEtudianteId);
+    assert.equal(status, 201);
+    assert.equal(donnees.rabaisEtudiantApplique, true);
+    assert.equal(
+      Number(donnees.reservation.montant_total),
+      (sousTotalCentimes - Math.round(prixEtudiantCentimes * 0.2)) / 100
+    );
+  } finally {
+    await requete('UPDATE seance SET rabais_etudiant = $1 WHERE id = $2', [
+      rabaisEtudiantOriginal,
+      seanceId
+    ]);
   }
 });
