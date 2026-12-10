@@ -1022,6 +1022,18 @@ export default function CreateSessionPage({
 
             </Field>
 
+            <label className="student-discount-option">
+              <input
+                type="checkbox"
+                checked={form.rabaisEtudiant}
+                onChange={event => update('rabaisEtudiant', event.target.checked)}
+              />
+              <span>
+                <strong>Réduction étudiante de 20 %</strong>
+                <small>Le spectateur saisit son matricule étudiant à la réservation.</small>
+              </span>
+            </label>
+
 
             {error && (
 

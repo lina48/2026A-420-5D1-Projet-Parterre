@@ -1042,6 +1042,7 @@ app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async 
        f.sous_titre,
        f.spectacle_type,
        s.date_heure,
+       s.rabais_etudiant,
        sa.nom AS salle,
 
        COUNT(ps.id)
@@ -1594,20 +1595,63 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
 
 }));
 
+async function annoncerPresence(salle: string) {
+  try {
+    const connexions = await io.in(salle).fetchSockets();
+    io.to(salle).emit('place:presence', { total: connexions.length });
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function seanceExiste(id: unknown) {
+  if (typeof id !== 'string' && typeof id !== 'number') return false;
+  if (!/^[1-9]\d*$/.test(String(id)) || !Number.isSafeInteger(Number(id))) return false;
+  const { rows } = await pool.query('SELECT id FROM seance WHERE id = $1', [id]);
+  return rows.length > 0;
+}
 
 io.on('connection', (socket) => {
 
   socket.on(
     'seance:rejoindre',
-    (id: string | number) =>
-      socket.join(`seance:${id}`)
+    async (id: unknown, repondre?: (reponse: { ok: boolean }) => void) => {
+      try {
+        if (!(await seanceExiste(id))) {
+          repondre?.({ ok: false });
+          return;
+        }
+
+        const salle = `seance:${id}`;
+        socket.join(salle);
+        socket.data.salle = salle;
+        repondre?.({ ok: true });
+
+        await annoncerPresence(salle);
+      } catch (error) {
+        console.error(error);
+      }
+    }
   );
 
   socket.on(
     'seance:quitter',
-    (id: string | number) =>
-      socket.leave(`seance:${id}`)
+    async (id: unknown) => {
+      if (typeof id !== 'string' && typeof id !== 'number') return;
+
+      const salle = `seance:${id}`;
+      socket.leave(salle);
+
+      await annoncerPresence(salle);
+    }
   );
+
+  socket.on('disconnect', async () => {
+    const salle = socket.data.salle;
+    if (salle) {
+      await annoncerPresence(salle);
+    }
+  });
 
 });
 

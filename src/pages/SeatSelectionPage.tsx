@@ -25,6 +25,7 @@ const emptyPayment: FakePayment = {
   cvv: ''
 };
 
+// Même règle que le serveur : 7 chiffres, avec ou sans le préfixe « e ».
 const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
 
 export default function SeatSelectionPage({ user, notify }: Props) {
@@ -37,12 +38,12 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   const [remaining, setRemaining] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [presence, setPresence] = useState<number | null>(null);
   const seatVersion = useRef(0);
   const refreshVersion = useRef(0);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [payment, setPayment] = useState<FakePayment>(emptyPayment);
   const [paymentError, setPaymentError] = useState('');
-  const [presence, setPresence] = useState<number | null>(null);
   const [groupSizeInput, setGroupSizeInput] = useState('1');
   const groupSize = Number(groupSizeInput);
   const [automaticSeatIds, setAutomaticSeatIds] = useState<number[]>([]);
@@ -338,6 +339,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       setExpiry(null);
       setRemaining(0);
       setSelected([]);
+      setPlaceEtudianteSelectionneeId(null);
 
       notify(result.courrielEnvoye
         ? <span>
@@ -523,7 +525,6 @@ export default function SeatSelectionPage({ user, notify }: Props) {
                 : `${presence} personnes consultent cette séance`}
             </span>
           )}
-
           {expiry && (
             <span className={`hold-timer ${remaining <= 60 ? 'urgent' : ''}`}>
               <Clock3 size={14} />
