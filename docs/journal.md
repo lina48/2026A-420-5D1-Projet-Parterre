@@ -51,14 +51,14 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 - **Blocage** : Aucun noté.
 - **Décisions** : Engagement du sprint 1 fixé à 15 points, après correction du biais d'optimisme (-30 % sur une première estimation de 20 points). Rôle de Scrum Master fixé en rotation — Alexander au sprint 1,  Karel au sprint 2, Lina au sprint 3.
 
----
+--- 
 
 ## 17 septembre 2026
 
 - **Présences** : Alexander, Lina, Hsiao Shan, Karel
-- **Avancement** :
+- **Avancement** : 
 - **Blocage** : Aucun noté.
-- **Décisions** :
+- **Décisions** : 
 
 
 
@@ -73,12 +73,12 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
   - Ajout de la cohérence salle/place/séance via les clés composites et les contraintes de relation.
   - Vérification stricte du statut de retenue avec `CHECK` pour empêcher les états incohérents.
   - Revue de la structure finale de la base avec PostgreSQL pour aligner le design avec les exigences de concurrence, d’annulation et de temps réel.
-
+    
 ## 28 septembre 2026
 
 - **Présences** : Lina, Alexander, Karel, Hsiao Shan
 - **Avancement** : la migration vers le nouveau stack React/TypeScript et Express, à la séparation des pages et services, à la page de programmation et au nettoyage de l’ancienne structure. Ces changements soutiennent les récits de consultation, création et réservation (#2, #3, #4, #5 et #7), et aussi lier les pages de connexion avec le plan des salles
--
+- 
 - **Blocage** : L’ancienne structure séparait le backend et les pages statiques d’authentification du nouveau stack.
 - **Décision** : Regrouper le fonctionnement autour du stack utilisé par l’application afin que les pages et l’API travaillent avec la même base et le même serveur.
 
@@ -187,9 +187,49 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 - **Pistes d'amélioration (flow utilisateur)** : à revoir en équipe : le parcours d'un spectateur non connecté qui choisit une place (redirection connexion puis retour à la séance), la clarté du récapitulatif avant paiement maintenant que les prix varient par zone, et la découverte des séances (filtres de l'affiche).
 - **Pistes d'amélioration (sécurité)** : à revoir en équipe : le `JWT_SECRET` par défaut (« changez-cette-cle ») et les comptes de démonstration publics dans `docker-compose.yml` déjà notés au sprint 1, l'absence de limite de tentatives de connexion, et la validation des entrées côté serveur (notamment le plan de salle reçu par `POST /api/seances`).
 
-## Mercredi 25 novembre 2026
+## Lundi 16 novembre 2026
 
-- **Présences** : Hsiao Shan
-- **Avancement (Hsiao Shan)** : ajout d'un mode de placement libre dans l'assistant de création de séance. Le gestionnaire peut désormais cliquer ou glisser la souris sur un canevas pour placer chaque siège à une position arbitraire, puis choisir sa zone tarifaire ou l'effacer. La peinture par glissement est aussi disponible dans le mode grille, afin d'accélérer la construction de plans réguliers ou irréguliers. Les positions normalisées sont enregistrées avec chaque place et reproduites sur le plan de réservation du spectateur.
-- **Blocage (Hsiao Shan)** : les placements libres doivent rester simples à sauvegarder tout en étant compatibles avec les plans encore stockés sous forme de grille.
-- **Décision (Hsiao Shan)** : conserver le format de grille existant pour les salles actuelles et ajouter un tableau optionnel `planLibre` lors de la création. Les coordonnées en pourcentage sont enregistrées dans `place.position_x` et `place.position_y`, ce qui permet un affichage libre sans modifier les routes de réservation existantes.
+- **Présences** : Lina, Alexander
+- **Avancement** :
+  - Fusion de la PR #67 : gabarits de plans de salle, avec affichage des zones et des prix au moment de la réservation.
+  - Tri des issues pour le sprint 3. Trois nouvelles issues créées : #69 (données réelles autorisées et conservation des données dans le volume Docker), #70 (assistance après cinq minutes d'inactivité et suggestions de séances) et #71 (données structurées JSON-LD, description ouverte de l'API des séances et hébergement sur Azure). Les issues qui n'étaient plus pertinentes ont été supprimées.
+  - `02-backlog.md` : la liste en texte libre du reste du backlog devient un tableau « Autres récits et travaux » avec la priorité, le sprint prévu et les points. #17 (courriel avec le billet) est marqué fait au sprint 2. #15 précise le tarif étudiant et #18 l'export des places vendues. Les éléments `won't` (#21, #22, #23) sont regroupés sous « Hors portée ».
+  - `04-sprints.md` : le sprint 3 reprend #16, #19, #20, #69, #70 et #71, en plus de #12, #13, #14, #15 et #18. Ajout d'une section « Détails des travaux prévus » pour chaque récit et réécriture de l'incrément visé (application déployée sur Azure, séances découvrables, données persistantes).
+  - `01-vision.md` : ajout des fonctionnalités prévues au sprint 3 pour le gestionnaire. Azure est désormais la cible de déploiement, au lieu de « à déterminer ».
+  - `03-conception.md` : précisions sur l'assistance après cinq minutes d'inactivité et sur l'interopérabilité (JSON-LD, API ouverte), qui restent à concevoir.
+  - `06-risques.md` : nouvelle section « Risques à suivre au sprint 3 » (charge accrue par rapport à la vélocité, modification d'une séance déjà vendue ou d'un tarif, données personnelles et codes étudiants, perte de données ou fuite de secrets lors du déploiement Azure).
+- **Blocage** : #16 était prévu au sprint 2, mais seul le filtre par genre a été réalisé. Les nouveaux travaux (#19, #20, #69, #70, #71) et le complément de #16 ne sont pas encore estimés : les 24 points du sprint 3 ne représentent donc pas toute la charge.
+- **Décisions** :
+  - Le complément de #16 (filtres par salle, ville et date) est reporté au sprint 3.
+  - Si la capacité manque au sprint 3, on abandonne d'abord #20 et #19, puis les autres ajouts selon leur priorité. #18 et #15 sont retirés avant tout `must`. Le déploiement en ligne et #12 restent prioritaires.
+  - Estimer les nouvelles issues et réviser l'engagement du sprint 3 en fonction de la vélocité mesurée.
+
+## Jeudi 19 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #69 (données réelles), PR #72 : `seed()` sorti de `server/index.ts` dans `server/db/seed.ts`, vrais films et salles de Montréal, séances fictives annoncées dans la bannière et le README. PR sortie du brouillon, revue demandée à Lina.
+- **Avancement (Alexander)** : fusion de la PR #68 (journal du 5 novembre).
+- **Décision (Alexander)** : sortir `seed()` dans son propre fichier pour alléger `server/index.ts`, qui contenait toute la logique du serveur.
+
+## Jeudi 26 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : revue et fusion de la PR #73 de Lina (#16, filtres par date et salle), avec 3 choses à corriger : le compteur « SÉANCES », le plan du sprint 3 dans `04-sprints.md` et un commit sans numéro de ticket.
+- **Avancement (Alexander)** : #69, PR #72 mise à jour avec `main` (conflit de bannière réglé). PR #74 (programme sur 7 jours, #69) fusionnée après la revue de Lina.
+- **Décision (Alexander)** : repousser la fin des séances du seed au 5 janvier, pour que le programme sur 7 jours reste plein jusqu'à la fin du cours.
+
+## Jeudi 3 décembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #71, le site est en ligne sur une VM Azure depuis le 2 décembre au soir (Docker Compose, HTTPS avec Caddy) : connexion GitHub, réservation en direct et données gardées après un redémarrage. PR #79 ouverte, revue demandée à Karel.
+- **Avancement (Alexander)** : #69, PR #72 fusionnée après la revue de Lina.
+- **Blocage (Alexander, #72)** : à la revue, Lina voulait que la mise à jour d'une base existante garde les réservations.
+- **Résolution (Alexander)** : les séances de l'ancien seed sont fermées au lieu d'être supprimées, avec un test.
+- **Avancement (Alexander)** : revue de la PR #75 de Lina avec des changements demandés : conflit dans `ProgrammePage.tsx`, sous-total à 21 et non 24, capacité d'environ 15 points selon la formule de l'énoncé.
+- **Décision (Alexander)** : Alexander prend la présence (#80), parce que c'est une exigence obligatoire de la version finale et que personne ne l'avait. Issue #80 créée le jour même.

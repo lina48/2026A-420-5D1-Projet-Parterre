@@ -38,6 +38,38 @@ Ces deux comptes sont créés automatiquement au démarrage de Docker :
 
 Ces identifiants sont publics et réservés à la démonstration. Avant tout déploiement, remplacez-les avec les variables `INITIAL_ADMIN_*` et `DEMO_SPECTATOR_*` de `docker-compose.yml`.
 
+## Site en ligne
+
+Parterre est déployé sur une machine virtuelle Azure : https://parterre-albilan.eastus2.cloudapp.azure.com
+
+Le déploiement utilise Docker Compose avec le fichier `deploy/compose.prod.yml`, qui ajoute Caddy (HTTPS automatique avec Let's Encrypt) devant l'application. Seuls les ports 80 et 443 sont publics : l'application, PostgreSQL et Mailpit ne sont pas exposés directement.
+
+Les secrets de production (`JWT_SECRET`, mots de passe des comptes de démonstration, secret GitHub OAuth) sont dans le fichier `.env` du serveur et ne sont jamais dans le dépôt. Sur le site en ligne, les mots de passe des comptes de démonstration sont différents de ceux du tableau ci-dessus : ils sont transmis en privé. La connexion GitHub fonctionne avec n'importe quel compte GitHub.
+
+Le `.env` du serveur contient aussi `COMPOSE_FILE=docker-compose.yml:deploy/compose.prod.yml`, pour que `docker compose` utilise toujours les deux fichiers. Pour mettre le site à jour, sur le serveur :
+
+```sh
+cd ~/parterre
+git pull
+docker compose up -d --build
+```
+
+Les données restent dans le volume Docker `donnees_postgres` : elles survivent aux redémarrages tant qu'on n'utilise pas `docker compose down -v`. Les courriels du site en ligne sont envoyés à Mailpit (simulé, voir plus bas); son interface n'est consultable que depuis le serveur, avec un tunnel SSH.
+
+Variables à mettre dans le `.env` du serveur (les vraies valeurs ne vont jamais dans le dépôt) :
+
+| Variable | Rôle |
+|---|---|
+| `JWT_SECRET` | **Obligatoire.** Signe les jetons de connexion : une longue chaîne aléatoire. |
+| `INITIAL_ADMIN_PASSWORD` | **Obligatoire.** Mot de passe du compte gestionnaire, au moins 12 caractères. |
+| `DEMO_SPECTATOR_PASSWORD` | **Obligatoire.** Mot de passe du compte spectateur de démonstration. |
+| `CLIENT_ORIGIN` | Adresse publique du site, par exemple `https://mon-domaine`. |
+| `GITHUB_OAUTH_CLIENT_ID` | Identifiant public de l'OAuth App GitHub. |
+| `GITHUB_OAUTH_CLIENT_SECRET` | Secret de l'OAuth App. |
+| `GITHUB_OAUTH_CALLBACK_URL` | URL de rappel, identique à celle déclarée sur GitHub : `https://mon-domaine/api/auth/github/callback`. |
+
+Si une variable obligatoire manque ou est vide, Docker Compose refuse de démarrer et la nomme (vérifié par `server/test/compose-prod.test.ts`). Quand la connexion GitHub est configurée, `CLIENT_ORIGIN` et l'URL de rappel doivent être en HTTPS, sauf sur `localhost`. Le certificat HTTPS est géré par Caddy : le nom de domaine est écrit dans `deploy/Caddyfile`, à changer pour un autre serveur.
+
 ## Lancement de développement
 
 Prérequis : Node.js 22 ou plus récent, npm et PostgreSQL. Créez une base `parterre` et copiez `.env.example` en `.env`, puis :
