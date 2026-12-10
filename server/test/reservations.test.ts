@@ -289,7 +289,7 @@ test('le matricule applique 20 % à une seule place et reste facultatif', async 
   const placeEtudianteHorsReservation = await reserver(
     spectateur.jeton,
     [placeAvecRabais, placePleinTarif],
-    'ETU-12345',
+    '1234567',
     placeSansMatricule
   );
   assert.equal(placeEtudianteHorsReservation.status, 400);
@@ -297,7 +297,7 @@ test('le matricule applique 20 % à une seule place et reste facultatif', async 
   const avecRabais = await reserver(
     spectateur.jeton,
     [placeAvecRabais, placePleinTarif],
-    'ETU-12345',
+    '1234567',
     placeAvecRabais
   );
   assert.equal(avecRabais.status, 201);
@@ -322,12 +322,49 @@ test('le matricule applique 20 % à une seule place et reste facultatif', async 
     gestionnaire.jeton
   );
   await retenir(spectateur.jeton, placeSansTarif);
-  const tarifDesactive = await reserver(spectateur.jeton, [placeSansTarif], 'ETU-12345');
+  const tarifDesactive = await reserver(spectateur.jeton, [placeSansTarif], '1234567');
   assert.equal(
     Number(tarifDesactive.donnees.reservation.montant_total),
     prixPour(placeSansTarif) / 100
   );
   assert.equal(tarifDesactive.donnees.rabaisEtudiantApplique, false);
+});
+
+test('un matricule au mauvais format est refusé et ne donne pas le rabais', async () => {
+  const gestionnaire = await creerCompte('gestionnaire');
+  await serveur.request(
+    'PATCH',
+    `/api/seances/${seanceId}/tarif-etudiant`,
+    { rabaisEtudiant: true },
+    gestionnaire.jeton
+  );
+  const spectateur = await creerCompte();
+  const [place, placeAvecPrefixe] = prendrePlaces(2);
+  const [{ prix }] = await requete('SELECT prix FROM place_seance WHERE id = $1', [placeAvecPrefixe]);
+
+  await retenir(spectateur.jeton, place);
+  for (const matricule of ['abc', '123', '12345678', 'ETU-12345', 'x1234567']) {
+    const refus = await reserver(spectateur.jeton, [place], matricule, place);
+    assert.equal(refus.status, 400, `le matricule « ${matricule} » devrait être refusé`);
+    assert.match(refus.donnees.error, /7 chiffres/);
+  }
+  assert.equal(await etatDeLaPlace(place), 'retenue');
+
+  await retenir(spectateur.jeton, placeAvecPrefixe);
+  const avecPrefixe = await reserver(spectateur.jeton, [placeAvecPrefixe], ' e1234567 ', placeAvecPrefixe);
+  assert.equal(avecPrefixe.status, 201);
+  assert.equal(avecPrefixe.donnees.rabaisEtudiantApplique, true);
+  assert.equal(
+    Number(avecPrefixe.donnees.reservation.montant_total),
+    Math.round(Math.round(Number(prix) * 100) * 0.8) / 100
+  );
+
+  await serveur.request(
+    'PATCH',
+    `/api/seances/${seanceId}/tarif-etudiant`,
+    { rabaisEtudiant: false },
+    gestionnaire.jeton
+  );
 });
 
 test('retenir puis réserver : 201, place vendue et code de billet', async () => {

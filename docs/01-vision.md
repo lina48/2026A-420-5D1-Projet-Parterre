@@ -100,6 +100,7 @@ En tant que spectateur étudiant, je veux saisir mon matricule lors de la réser
 - Pour une séance admissible, la saisie d'un matricule étudiant applique une réduction de 20 % au prix d'une seule place choisie dans la réservation.
 - Le prix réduit et le montant de la réduction sont visibles avant la confirmation.
 - Sans matricule, ou si la réduction n'est pas activée pour la séance, le prix normal s'applique.
+- Le matricule doit avoir le format du cégep : 7 chiffres, avec ou sans le préfixe « e » (ex. 1234567 ou e1234567). Un matricule au mauvais format est refusé avec un message clair, et la réservation n'est pas confirmée. Le format est vérifié, mais pas l'existence réelle du matricule (paiement fictif, aucun registre étudiant).
 - Le matricule sert uniquement au calcul de la réservation et n'est pas conservé.
 
 ## 6. Objectif

@@ -365,6 +365,9 @@ app.post('/api/seances/:id/places/:placeId/retenir', requireAuth, asyncRoute(asy
   response.json({ place: change });
 }));
 
+// Matricule du cégep : 7 chiffres, avec ou sans le préfixe « e » (ex. 1234567 ou e1234567).
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+
 app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) => {
   const {
     seanceId,
@@ -386,6 +389,11 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
   const matriculeEtudiant = typeof rawMatriculeEtudiant === 'string'
     ? rawMatriculeEtudiant.trim()
     : '';
+  if (matriculeEtudiant && !FORMAT_MATRICULE_ETUDIANT.test(matriculeEtudiant)) {
+    return response.status(400).json({
+      error: 'Le matricule étudiant doit contenir 7 chiffres (ex. 1234567 ou e1234567).'
+    });
+  }
   if (
     rawPlaceEtudianteId !== undefined &&
     (!Number.isSafeInteger(rawPlaceEtudianteId) || Number(rawPlaceEtudianteId) < 1)

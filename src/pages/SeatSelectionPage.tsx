@@ -24,6 +24,9 @@ const emptyPayment: FakePayment = {
   cvv: ''
 };
 
+// Même règle que le serveur : 7 chiffres, avec ou sans le préfixe « e ».
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+
 export default function SeatSelectionPage({ user, notify }: Props) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -379,8 +382,11 @@ export default function SeatSelectionPage({ user, notify }: Props) {
     ? placeEtudianteSelectionneeId
     : chosenSeats[0]?.id ?? null;
   const placeEtudiante = chosenSeats.find((seat) => seat.id === placeEtudianteId);
+  const matriculeSaisi = matriculeEtudiant.trim();
+  const matriculeValide = FORMAT_MATRICULE_ETUDIANT.test(matriculeSaisi);
+  const matriculeInvalide = Boolean(session.rabais_etudiant && matriculeSaisi && !matriculeValide);
   const rabaisEtudiantApplique = Boolean(
-    session.rabais_etudiant && matriculeEtudiant.trim() && placeEtudiante
+    session.rabais_etudiant && matriculeValide && placeEtudiante
   );
   const prixPlaceEtudianteCentimes = placeEtudiante
     ? Math.round((Number(placeEtudiante.prix) || 0) * 100)
@@ -585,13 +591,20 @@ export default function SeatSelectionPage({ user, notify }: Props) {
                 id="matricule-etudiant"
                 type="text"
                 autoComplete="off"
-                maxLength={64}
+                maxLength={8}
                 value={matriculeEtudiant}
                 onChange={(event) => setMatriculeEtudiant(event.target.value)}
-                placeholder="Votre numéro étudiant"
+                aria-invalid={matriculeInvalide}
+                aria-describedby={matriculeInvalide ? 'matricule-etudiant-erreur' : undefined}
+                placeholder="Ex. 1234567"
               />
               <small>Entrez votre matricule pour réduire de 20 % le prix d’une seule place.</small>
-              {matriculeEtudiant.trim() && chosenSeats.length > 1 && (
+              {matriculeInvalide && (
+                <p className="form-error" id="matricule-etudiant-erreur" role="alert">
+                  Le matricule doit contenir 7 chiffres (ex. 1234567 ou e1234567).
+                </p>
+              )}
+              {matriculeValide && chosenSeats.length > 1 && (
                 <>
                   <label htmlFor="place-etudiante">Place bénéficiant de la réduction</label>
                   <select
@@ -636,7 +649,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
           <button
             className="button button-gold button-wide"
-            disabled={!selected.length || busy || remaining <= 0}
+            disabled={!selected.length || busy || remaining <= 0 || matriculeInvalide}
             onClick={openPayment}
           >
             Confirmer les places <ArrowRight size={16} />
