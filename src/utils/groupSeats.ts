@@ -1,9 +1,57 @@
 import type { Seat } from '../types';
 
+type SeatPosition = {
+  rangee: string;
+  numero: number;
+  position_x?: number | string | null;
+  position_y?: number | string | null;
+};
+
+export function areSeatsAdjacent(group: SeatPosition[], layout: SeatPosition[] = group): boolean {
+  const orderedGroup = [...group].sort((a, b) =>
+    a.rangee.localeCompare(b.rangee) || a.numero - b.numero
+  );
+  if (orderedGroup.some((seat, index) =>
+    index > 0 &&
+    (seat.rangee !== orderedGroup[index - 1].rangee || seat.numero !== orderedGroup[index - 1].numero + 1)
+  )) return false;
+
+  for (const row of new Set(orderedGroup.map((seat) => seat.rangee))) {
+    const rowSeats = layout
+      .filter((seat) => seat.rangee === row && seat.position_x != null && seat.position_y != null)
+      .sort((a, b) => a.numero - b.numero);
+    const spacings = rowSeats.slice(1).flatMap((seat, index) => {
+      const previous = rowSeats[index];
+      if (seat.numero !== previous.numero + 1) return [];
+      const distance = Math.hypot(
+        Number(seat.position_x) - Number(previous.position_x),
+        Number(seat.position_y) - Number(previous.position_y)
+      );
+      return Number.isFinite(distance) && distance > 0 ? [distance] : [];
+    }).sort((a, b) => a - b);
+    const typicalSpacing = spacings.length ? spacings[Math.floor((spacings.length - 1) / 2)] : null;
+
+    if (typicalSpacing === null) continue;
+    const selectedRow = orderedGroup.filter((seat) => seat.rangee === row);
+    for (let index = 1; index < selectedRow.length; index += 1) {
+      const previous = selectedRow[index - 1];
+      const seat = selectedRow[index];
+      if (previous.position_x == null || previous.position_y == null || seat.position_x == null || seat.position_y == null) continue;
+      const distance = Math.hypot(
+        Number(seat.position_x) - Number(previous.position_x),
+        Number(seat.position_y) - Number(previous.position_y)
+      );
+      if (!Number.isFinite(distance) || distance > typicalSpacing * 1.8) return false;
+    }
+  }
+
+  return true;
+}
+
 /**
  * Choose the most centered consecutive group of available seats.
- * Seat numbers encode aisle gaps, so a sequence is only consecutive when
- * the numbers differ by one on the same row.
+ * Grid layouts encode aisles in seat numbers; free layouts also compare
+ * neighboring seat spacing to detect aisle-sized gaps.
  */
 export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
   if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 8) return [];
@@ -33,19 +81,7 @@ export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
 
     for (let start = 0; start <= rowSeats.length - groupSize; start += 1) {
       const group = rowSeats.slice(start, start + groupSize);
-      if (group.some((seat, index) => {
-        if (index === 0) return false;
-        const previous = group[index - 1];
-        if (seat.numero !== previous.numero + 1) return true;
-        if (seat.position_x != null && seat.position_y != null && previous.position_x != null && previous.position_y != null) {
-          const distance = Math.hypot(
-            Number(seat.position_x) - Number(previous.position_x),
-            Number(seat.position_y) - Number(previous.position_y)
-          );
-          if (!Number.isFinite(distance) || distance > 8 || Math.abs(Number(seat.position_y) - Number(previous.position_y)) > 2) return true;
-        }
-        return false;
-      })) continue;
+      if (!areSeatsAdjacent(group, seats)) continue;
 
       const centerX = positionedSeats.length
         ? group.reduce((sum, seat) => sum + (

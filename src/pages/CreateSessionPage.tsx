@@ -1829,9 +1829,9 @@ function normalizeFreeSeatNumbers(
   seats: FreeSeat[]
 ): FreeSeat[] {
   const sorted = [...seats].sort((a, b) => {
-    if (a.rangee !== b.rangee) return a.rangee.localeCompare(b.rangee);
-    if (Math.abs(a.y - b.y) > 0.001) return a.y - b.y;
-    return a.x - b.x;
+    return a.rangee !== b.rangee
+      ? a.rangee.localeCompare(b.rangee)
+      : a.x - b.x;
   });
 
   const counterByRow = new Map<string, number>();
