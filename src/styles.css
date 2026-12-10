@@ -1621,3 +1621,244 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
     font-size: 9px;
   }
 }
+
+
+.dashboard-edit-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--gold);
+  background: var(--gold-wash);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dashboard-edit-session:hover {
+  border-color: var(--gold);
+}
+
+.edit-session-page {
+  width: min(880px, 100%);
+  margin: 0 auto;
+  padding: 40px 0 70px;
+}
+
+.edit-session-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 25px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.edit-session-back:hover {
+  color: var(--gold);
+}
+
+.edit-session-page h1 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 39px;
+  font-weight: 400;
+}
+
+.edit-session-subtitle {
+  margin: 0 0 25px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.edit-session-panel {
+  margin-bottom: 20px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.edit-session-panel h2 {
+  margin: 0 0 18px;
+  font-family: var(--serif);
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.edit-session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.edit-session-meta span {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.edit-session-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.edit-session-field label {
+  color: #c3cce2;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.edit-session-field input,
+.edit-session-field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  outline: none;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+  font-size: 13px;
+}
+
+.edit-session-field input:focus,
+.edit-session-field textarea:focus {
+  border-color: var(--gold);
+}
+
+.edit-session-field input[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+.edit-session-field textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+
+.edit-session-hint,
+.edit-session-warning {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.edit-session-warning {
+  padding: 12px 14px;
+  border: 1px solid rgba(232, 184, 75, .3);
+  border-radius: 7px;
+  color: var(--gold);
+  background: var(--gold-wash);
+}
+
+.edit-session-error {
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid rgba(248, 113, 113, .35);
+  border-radius: 6px;
+  color: var(--red);
+  background: var(--red-wash);
+  font-size: 12px;
+}
+
+.edit-session-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.edit-session-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--bg);
+  background: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.edit-session-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.edit-session-actions a {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.edit-session-history {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.edit-session-history-item {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.edit-session-history-item strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.edit-session-history-item p {
+  margin: 7px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.edit-session-history-item small {
+  color: var(--green);
+  font-size: 10px;
+}
+
+.edit-session-history-item .email-error {
+  color: var(--red);
+}
+
+.edit-session-retry {
+  margin-top: 15px;
+  margin-right: 10px;
+  padding: 9px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--gold);
+  background: var(--raised);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .edit-session-page {
+    padding: 25px 0 45px;
+  }
+
+  .edit-session-page h1 {
+    font-size: 31px;
+  }
+
+  .edit-session-panel {
+    padding: 17px;
+  }
+}
