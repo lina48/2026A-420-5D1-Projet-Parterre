@@ -347,7 +347,9 @@ test('WebSocket : retenir, réserver et annuler diffusent place:etat_change à l
 test('WebSocket : une autre séance ne reçoit pas les changements', async () => {
   const { jeton } = await creerCompte();
   const [placeId] = prendrePlaces(1);
-  const socket = await connecterSocket(seanceId + 100000);
+  const { donnees } = await serveur.request('GET', '/api/seances');
+  const autre = donnees.seances.find((seance: any) => Number(seance.id) !== seanceId);
+  const socket = await connecterSocket(Number(autre.id));
   try {
     const evenement = ecouter(socket, 'place:etat_change', 1000);
     await retenir(jeton, placeId);
