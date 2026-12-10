@@ -14,12 +14,16 @@ export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
   );
   if (availableSeats.length < groupSize) return [];
 
-  const rows = [...new Set(availableSeats.map((seat) => seat.rangee))].sort();
-  const rowPositions = new Map(rows.map((row, index) => [row, rows.length > 1 ? index / (rows.length - 1) : 0.5]));
-  const columns = seats.map((seat) => seat.numero);
-  const minColumn = Math.min(...columns);
-  const maxColumn = Math.max(...columns);
-  const columnRange = Math.max(1, maxColumn - minColumn);
+  const rows = [...new Set(seats.map((seat) => seat.rangee))].sort();
+  const positionedSeats = seats.filter((seat) => seat.position_x != null && seat.position_y != null);
+  const xs = positionedSeats.map((seat) => Number(seat.position_x));
+  const ys = positionedSeats.map((seat) => Number(seat.position_y));
+  const minX = xs.length ? Math.min(...xs) : 0;
+  const maxX = xs.length ? Math.max(...xs) : 100;
+  const minY = ys.length ? Math.min(...ys) : 0;
+  const maxY = ys.length ? Math.max(...ys) : 100;
+  const xRange = Math.max(1, maxX - minX);
+  const yRange = Math.max(1, maxY - minY);
   const candidates: Array<{ seats: Seat[]; score: number }> = [];
 
   for (const row of rows) {
@@ -29,11 +33,31 @@ export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
 
     for (let start = 0; start <= rowSeats.length - groupSize; start += 1) {
       const group = rowSeats.slice(start, start + groupSize);
-      if (group.some((seat, index) => index > 0 && seat.numero !== group[index - 1].numero + 1)) continue;
+      if (group.some((seat, index) => {
+        if (index === 0) return false;
+        const previous = group[index - 1];
+        if (seat.numero !== previous.numero + 1) return true;
+        if (seat.position_x != null && seat.position_y != null && previous.position_x != null && previous.position_y != null) {
+          const distance = Math.hypot(
+            Number(seat.position_x) - Number(previous.position_x),
+            Number(seat.position_y) - Number(previous.position_y)
+          );
+          if (!Number.isFinite(distance) || distance > 8 || Math.abs(Number(seat.position_y) - Number(previous.position_y)) > 2) return true;
+        }
+        return false;
+      })) continue;
 
-      const centerColumn = group.reduce((sum, seat) => sum + (seat.numero - minColumn) / columnRange, 0) / groupSize;
-      const centerRow = rowPositions.get(row) ?? 0.5;
-      const score = Math.hypot(centerColumn - 0.5, centerRow - 0.5);
+      const centerX = positionedSeats.length
+        ? group.reduce((sum, seat) => sum + (
+          seat.position_x != null ? (Number(seat.position_x) - minX) / xRange : 0.5
+        ), 0) / groupSize
+        : 0.5;
+      const centerY = positionedSeats.length
+        ? group.reduce((sum, seat) => sum + (
+          seat.position_y != null ? (Number(seat.position_y) - minY) / yRange : 0.5
+        ), 0) / groupSize
+        : 0.5;
+      const score = Math.hypot(centerX - 0.5, centerY - 0.5);
       candidates.push({ seats: group, score });
     }
   }

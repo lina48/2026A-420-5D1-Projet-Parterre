@@ -353,7 +353,7 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
   if (
     !ids.length ||
     ids.length > 8 ||
-    ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))
+    ids.some((id) => !/^[1-9]\d*$/.test(id))
   ) {
     return response.status(400).json({ error: 'Choisissez un groupe de 1 à 8 places valides.' });
   }
@@ -363,8 +363,10 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT ps.id, ps.etat, ps.zone, ps.retenue_expire_a, s.date_heure, s.statut AS seance_statut
+      `SELECT ps.id, ps.etat, ps.zone, ps.retenue_expire_a, p.rangee, p.numero, p.position_x, p.position_y,
+              s.date_heure, s.statut AS seance_statut
        FROM place_seance ps
+       JOIN place p ON p.id = ps.place_id
        JOIN seance s ON s.id = ps.seance_id
        WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
        ORDER BY ps.id
@@ -375,6 +377,27 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
     if (rows.length !== ids.length) {
       await client.query('ROLLBACK');
       return response.status(404).json({ error: 'Une ou plusieurs places sont introuvables.' });
+    }
+
+    const orderedSeats = [...rows].sort((a, b) => a.numero - b.numero);
+    const adjacent = orderedSeats.every((seat, index) => {
+      if (index === 0) return true;
+      const previous = orderedSeats[index - 1];
+      if (seat.rangee !== previous.rangee || seat.numero !== previous.numero + 1) return false;
+      if (seat.position_x != null && seat.position_y != null && previous.position_x != null && previous.position_y != null) {
+        const distance = Math.hypot(
+          Number(seat.position_x) - Number(previous.position_x),
+          Number(seat.position_y) - Number(previous.position_y)
+        );
+        return Number.isFinite(distance)
+          && distance <= 8
+          && Math.abs(Number(seat.position_y) - Number(previous.position_y)) <= 2;
+      }
+      return true;
+    });
+    if (!adjacent) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({ error: 'Les places du groupe doivent être géométriquement proches et côte à côte.' });
     }
 
     const first = rows[0];
@@ -409,7 +432,7 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
   }
 
   const places = ids.map((id) => ({
-    id: Number(id),
+    id,
     etat: 'retenue' as const,
     expireA: expires.toISOString()
   }));
@@ -418,16 +441,17 @@ app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async
 }));
 
 app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) => {
-  const { seanceId, placeIds } = request.body as { seanceId?: number; placeIds?: number[] };
+  const { seanceId, placeIds } = request.body as { seanceId?: string | number; placeIds?: Array<string | number> };
+  const sessionId = typeof seanceId === 'string' || typeof seanceId === 'number' ? String(seanceId) : '';
   const ids = Array.isArray(placeIds) ? [...new Set(placeIds.map(String))] : [];
-  if (!Number.isSafeInteger(seanceId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+  if (!/^[1-9]\d*$/.test(sessionId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id))) {
     return response.status(400).json({ error: 'Sélectionnez de 1 à 8 places valides.' });
   }
 
   const client = await pool.connect();
   let reservation: { id: number; code_billet: string; montant_total: string; creee_le: Date };
   let seats: Array<{
-    id: number;
+    id: string | number;
     rangee: string;
     numero: number;
     etat: string;
@@ -437,14 +461,14 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     retenue_expire_a: Date | null;
   }>;
   let show: { titre: string; date_heure: Date };
-  let ticketCodes: Array<{ placeId: number; code: string }> = [];
+  let ticketCodes: Array<{ placeId: string | number; code: string }> = [];
   try {
     await client.query('BEGIN');
     const { rows: shows } = await client.query(
       `SELECT s.statut, s.date_heure, f.titre FROM seance s
        JOIN film f ON f.id = s.film_id
        WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()`,
-      [seanceId]
+      [sessionId]
     );
     if (!shows.length) {
       await client.query('ROLLBACK');
@@ -456,7 +480,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
        JOIN place p ON p.id = ps.place_id
        WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
        ORDER BY ps.id FOR UPDATE OF ps`,
-      [seanceId, ids]
+      [sessionId, ids]
     );
     seats = result.rows;
     if (seats.length !== ids.length || seats.some((seat) =>
@@ -474,7 +498,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     const montantTotal = seats.reduce((total, seat) => total + Number(seat.prix), 0);
     const booking = await client.query(
       'INSERT INTO reservation (utilisateur_id, seance_id, code_billet, montant_total) VALUES ($1, $2, $3, $4) RETURNING id, code_billet, montant_total, creee_le',
-      [request.user!.id, seanceId, code, montantTotal]
+      [request.user!.id, sessionId, code, montantTotal]
     );
     reservation = booking.rows[0];
     ticketCodes = [];
@@ -482,7 +506,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
       const ticketCode = `PT-${randomBytes(8).toString('hex').toUpperCase()}`;
       await client.query(
         'INSERT INTO reservation_place (reservation_id, place_seance_id, seance_id, code_billet) VALUES ($1, $2, $3, $4)',
-        [reservation.id, seat.id, seanceId, ticketCode]
+        [reservation.id, seat.id, sessionId, ticketCode]
       );
       ticketCodes.push({ placeId: seat.id, code: ticketCode });
     }
@@ -498,7 +522,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     client.release();
   }
 
-  ids.forEach((id) => io.to(`seance:${seanceId}`).emit('place:etat_change', { id, etat: 'vendue' }));
+  ids.forEach((id) => io.to(`seance:${sessionId}`).emit('place:etat_change', { id, etat: 'vendue' }));
   let courrielEnvoye = true;
   try {
     await sendTicketEmail({
@@ -763,10 +787,6 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
        JOIN film f ON f.id = s.film_id
        JOIN utilisateur u ON u.id = r.utilisateur_id
        WHERE r.code_billet = $1
-         AND NOT EXISTS (
-           SELECT 1 FROM reservation_place rp
-           WHERE rp.reservation_id = r.id AND rp.code_billet IS NOT NULL
-         )
        FOR UPDATE OF r`,
       [code]
     );
@@ -795,6 +815,20 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       return response.status(409).json({ error: 'Cette séance est déjà passée.' });
     }
 
+    const { rows: individuallyValidatedRows } = await client.query(
+      `SELECT 1 FROM reservation_place
+       WHERE reservation_id = $1 AND active = TRUE AND valide_le IS NOT NULL
+       LIMIT 1 FOR UPDATE`,
+      [reservation.id]
+    );
+    if (individuallyValidatedRows.length) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({
+        error: 'Un billet individuel de cette réservation a déjà été utilisé.',
+        billet: reservation
+      });
+    }
+
     const { rows: validatedRows } = await client.query(
       `UPDATE reservation
        SET valide_le = NOW(), valide_par_utilisateur_id = $1
@@ -807,6 +841,13 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       await client.query('ROLLBACK');
       return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
     }
+
+    await client.query(
+      `UPDATE reservation_place
+       SET valide_le = NOW(), valide_par_utilisateur_id = $1
+       WHERE reservation_id = $2 AND active = TRUE AND valide_le IS NULL`,
+      [request.user!.id, reservation.id]
+    );
 
     await client.query('COMMIT');
     response.json({

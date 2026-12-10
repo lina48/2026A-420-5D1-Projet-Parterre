@@ -154,8 +154,8 @@ export default function TicketValidationPage({ user, notify }: Props) {
             id="ticket-code"
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
-            placeholder="PT-XXXXXXXX"
-            pattern="PT-[A-F0-9]{8}"
+            placeholder="PT-XXXXXXXX ou PT-XXXXXXXXXXXXXXXX"
+            pattern="PT-[A-F0-9]{8}|PT-[A-F0-9]{16}"
             required
           />
           <button className="button button-gold" type="submit" disabled={validating || !code.trim()}>
