@@ -14,7 +14,7 @@ export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
   );
   if (availableSeats.length < groupSize) return [];
 
-  const rows = [...new Set(availableSeats.map((seat) => seat.rangee))].sort();
+  const rows = [...new Set(seats.map((seat) => seat.rangee))].sort();
   const rowPositions = new Map(rows.map((row, index) => [row, rows.length > 1 ? index / (rows.length - 1) : 0.5]));
   const columns = seats.map((seat) => seat.numero);
   const minColumn = Math.min(...columns);
@@ -29,7 +29,19 @@ export function chooseGroupSeats(seats: Seat[], groupSize: number): Seat[] {
 
     for (let start = 0; start <= rowSeats.length - groupSize; start += 1) {
       const group = rowSeats.slice(start, start + groupSize);
-      if (group.some((seat, index) => index > 0 && seat.numero !== group[index - 1].numero + 1)) continue;
+      if (group.some((seat, index) => {
+        if (index === 0) return false;
+        const previous = group[index - 1];
+        if (seat.numero !== previous.numero + 1) return true;
+        if (seat.position_x != null && seat.position_y != null && previous.position_x != null && previous.position_y != null) {
+          const distance = Math.hypot(
+            Number(seat.position_x) - Number(previous.position_x),
+            Number(seat.position_y) - Number(previous.position_y)
+          );
+          if (!Number.isFinite(distance) || distance > 2.5) return true;
+        }
+        return false;
+      })) continue;
 
       const centerColumn = group.reduce((sum, seat) => sum + (seat.numero - minColumn) / columnRange, 0) / groupSize;
       const centerRow = rowPositions.get(row) ?? 0.5;

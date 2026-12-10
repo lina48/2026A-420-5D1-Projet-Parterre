@@ -236,12 +236,10 @@ ALTER TABLE reservation_place
     ON DELETE SET NULL;
 
 UPDATE reservation_place rp
-SET code_billet = 'PT-' || UPPER(SUBSTRING(MD5(RANDOM()::text || clock_timestamp()::text || rp.reservation_id::text || rp.place_seance_id::text), 1, 16)),
-    valide_le = COALESCE(rp.valide_le, r.valide_le),
+SET valide_le = COALESCE(rp.valide_le, r.valide_le),
     valide_par_utilisateur_id = COALESCE(rp.valide_par_utilisateur_id, r.valide_par_utilisateur_id)
 FROM reservation r
-WHERE r.id = rp.reservation_id
-  AND rp.code_billet IS NULL;
+WHERE r.id = rp.reservation_id;
 
 
 ALTER TABLE salle

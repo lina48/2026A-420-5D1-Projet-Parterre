@@ -314,7 +314,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       }>('/api/reservations', {
         method: 'POST',
         body: JSON.stringify({
-          seanceId: Number(id),
+          seanceId: id,
           placeIds: selected
         })
       });
