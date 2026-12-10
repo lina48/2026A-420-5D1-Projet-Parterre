@@ -24,6 +24,9 @@ const emptyPayment: FakePayment = {
   cvv: ''
 };
 
+// Même règle que le serveur : 7 chiffres, avec ou sans le préfixe « e ».
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+
 export default function SeatSelectionPage({ user, notify }: Props) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -40,6 +43,8 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [payment, setPayment] = useState<FakePayment>(emptyPayment);
   const [paymentError, setPaymentError] = useState('');
+  const [matriculeEtudiant, setMatriculeEtudiant] = useState('');
+  const [placeEtudianteSelectionneeId, setPlaceEtudianteSelectionneeId] = useState<number | null>(null);
   const isManager = user?.role === 'gestionnaire';
 
   async function refreshSeats() {
@@ -51,6 +56,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
   useEffect(() => {
     setLoading(true);
+    setMatriculeEtudiant('');
     const version = seatVersion.current;
     const requestVersion = ++refreshVersion.current;
     Promise.all([
@@ -249,7 +255,9 @@ export default function SeatSelectionPage({ user, notify }: Props) {
         method: 'POST',
         body: JSON.stringify({
           seanceId: Number(id),
-          placeIds: selected
+          placeIds: selected,
+          matriculeEtudiant: session?.rabais_etudiant ? matriculeEtudiant.trim() : undefined,
+          placeEtudianteId: rabaisEtudiantApplique ? placeEtudiante?.id : undefined
         })
       });
 
@@ -259,6 +267,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       setExpiry(null);
       setRemaining(0);
       setSelected([]);
+      setPlaceEtudianteSelectionneeId(null);
 
       notify(result.courrielEnvoye
         ? <span>
@@ -370,7 +379,29 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   }
 
   const chosenSeats = seats.filter((seat) => selected.includes(seat.id));
-  const total = chosenSeats.reduce((sum, seat) => sum + (Number(seat.prix) || 0), 0);
+  const subtotalCentimes = chosenSeats.reduce(
+    (sum, seat) => sum + Math.round((Number(seat.prix) || 0) * 100),
+    0
+  );
+  const placeEtudianteId = chosenSeats.some((seat) => seat.id === placeEtudianteSelectionneeId)
+    ? placeEtudianteSelectionneeId
+    : chosenSeats[0]?.id ?? null;
+  const placeEtudiante = chosenSeats.find((seat) => seat.id === placeEtudianteId);
+  const matriculeSaisi = matriculeEtudiant.trim();
+  const matriculeValide = FORMAT_MATRICULE_ETUDIANT.test(matriculeSaisi);
+  const matriculeInvalide = Boolean(session.rabais_etudiant && matriculeSaisi && !matriculeValide);
+  const rabaisEtudiantApplique = Boolean(
+    session.rabais_etudiant && matriculeValide && placeEtudiante
+  );
+  const prixPlaceEtudianteCentimes = placeEtudiante
+    ? Math.round((Number(placeEtudiante.prix) || 0) * 100)
+    : 0;
+  const rabaisCentimes = rabaisEtudiantApplique
+    ? Math.round(prixPlaceEtudianteCentimes * 0.2)
+    : 0;
+  const total = (subtotalCentimes - rabaisCentimes) / 100;
+  const subtotal = subtotalCentimes / 100;
+  const montantRabais = rabaisCentimes / 100;
   const date = new Date(session.date_heure);
 
   const zoneLabels: Record<string, string> = {
@@ -553,14 +584,70 @@ export default function SeatSelectionPage({ user, notify }: Props) {
           <div className="chosen-seats">
             {chosenSeats.length
               ? chosenSeats.map((seat) => (
-                  <span className="chosen-pill" key={seat.id}>
+                  <span
+                    className={`chosen-pill${rabaisEtudiantApplique && seat.id === placeEtudiante?.id ? ' student-seat-pill' : ''}`}
+                    key={seat.id}
+                  >
                     {seat.rangee}{seat.numero} · {Number(seat.prix) || 0} $
+                    {rabaisEtudiantApplique && seat.id === placeEtudiante?.id ? ' · étudiant' : ''}
                   </span>
                 ))
               : <span className="muted-copy">Choisissez vos sièges dans le plan</span>}
           </div>
 
+          {session.rabais_etudiant && (
+            <div className="student-discount-entry">
+              <label htmlFor="matricule-etudiant">Matricule étudiant</label>
+              <input
+                id="matricule-etudiant"
+                type="text"
+                autoComplete="off"
+                maxLength={8}
+                value={matriculeEtudiant}
+                onChange={(event) => setMatriculeEtudiant(event.target.value)}
+                aria-invalid={matriculeInvalide}
+                aria-describedby={matriculeInvalide ? 'matricule-etudiant-erreur' : undefined}
+                placeholder="Ex. 1234567"
+              />
+              <small>Entrez votre matricule pour réduire de 20 % le prix d’une seule place.</small>
+              {matriculeInvalide && (
+                <p className="form-error" id="matricule-etudiant-erreur" role="alert">
+                  Le matricule doit contenir 7 chiffres (ex. 1234567 ou e1234567).
+                </p>
+              )}
+              {matriculeValide && chosenSeats.length > 1 && (
+                <>
+                  <label htmlFor="place-etudiante">Place bénéficiant de la réduction</label>
+                  <select
+                    id="place-etudiante"
+                    value={placeEtudiante?.id ?? ''}
+                    onChange={(event) => setPlaceEtudianteSelectionneeId(Number(event.target.value))}
+                  >
+                    {chosenSeats.map((seat) => (
+                      <option key={seat.id} value={seat.id}>
+                        Rangée {seat.rangee}, siège {seat.numero}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="summary-divider" />
+
+          {rabaisEtudiantApplique && (
+            <>
+              <div className="total-line">
+                <span>Sous-total</span>
+                <strong>{subtotal.toFixed(2).replace('.', ',')} $</strong>
+              </div>
+              <div className="total-line student-discount-total">
+                <span>Réduction étudiante (20 %)</span>
+                <strong>−{montantRabais.toFixed(2).replace('.', ',')} $</strong>
+              </div>
+            </>
+          )}
 
           <div className="total-line">
             <span>
@@ -573,7 +660,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
           <button
             className="button button-gold button-wide"
-            disabled={!selected.length || busy || remaining <= 0}
+            disabled={!selected.length || busy || remaining <= 0 || matriculeInvalide}
             onClick={openPayment}
           >
             Confirmer les places <ArrowRight size={16} />

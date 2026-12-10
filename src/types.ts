@@ -12,6 +12,7 @@ export type Session = {
   description: string;
   capacite: number;
   places_disponibles: number;
+  rabais_etudiant: boolean;
 };
 
 export type Seat = {

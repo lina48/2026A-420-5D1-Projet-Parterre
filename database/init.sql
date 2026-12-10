@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS seance (
 
   date_heure TIMESTAMPTZ NOT NULL,
 
+  rabais_etudiant BOOLEAN NOT NULL DEFAULT FALSE,
+
   statut VARCHAR(20) NOT NULL DEFAULT 'ouverte'
     CHECK (statut IN ('ouverte', 'fermee', 'annulee')),
 
@@ -71,6 +73,9 @@ CREATE TABLE IF NOT EXISTS seance (
 
   UNIQUE (id, salle_id)
 );
+
+ALTER TABLE seance
+  ADD COLUMN IF NOT EXISTS rabais_etudiant BOOLEAN NOT NULL DEFAULT FALSE;
 
 
 CREATE TABLE IF NOT EXISTS place_seance (

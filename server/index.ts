@@ -247,6 +247,7 @@ app.get('/api/seances', asyncRoute(async (request, response) => {
        f.description,
        f.sous_titre,
        f.spectacle_type,
+       s.rabais_etudiant,
        COUNT(ps.id) FILTER (WHERE ps.zone <> 'bloque' AND ps.etat <> 'bloquee')::int AS capacite,
        COUNT(ps.id) FILTER (WHERE ps.etat = 'libre' AND ps.zone <> 'bloque')::int AS places_disponibles
      FROM seance s
@@ -266,6 +267,25 @@ app.get('/api/seances', asyncRoute(async (request, response) => {
     seances: rows
   });
 
+}));
+
+app.patch('/api/seances/:id/tarif-etudiant', requireAuth, requireManager, asyncRoute(async (request, response) => {
+  const seanceId = Number(request.params.id);
+  const { rabaisEtudiant } = request.body as { rabaisEtudiant?: unknown };
+
+  if (!Number.isSafeInteger(seanceId) || seanceId < 1 || typeof rabaisEtudiant !== 'boolean') {
+    return response.status(400).json({ error: 'Séance et état de la réduction étudiante valides requis.' });
+  }
+
+  const { rows } = await pool.query(
+    'UPDATE seance SET rabais_etudiant = $1 WHERE id = $2 RETURNING rabais_etudiant',
+    [rabaisEtudiant, seanceId]
+  );
+  if (!rows.length) {
+    return response.status(404).json({ error: 'Séance introuvable.' });
+  }
+
+  response.json({ rabaisEtudiant: rows[0].rabais_etudiant });
 }));
 
 
@@ -346,11 +366,48 @@ app.post('/api/seances/:id/places/:placeId/retenir', requireAuth, asyncRoute(asy
   response.json({ place: change });
 }));
 
+// Matricule du cégep : 7 chiffres, avec ou sans le préfixe « e » (ex. 1234567 ou e1234567).
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+
 app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) => {
-  const { seanceId, placeIds } = request.body as { seanceId?: number; placeIds?: number[] };
+  const {
+    seanceId,
+    placeIds,
+    matriculeEtudiant: rawMatriculeEtudiant,
+    placeEtudianteId: rawPlaceEtudianteId
+  } = request.body as {
+    seanceId?: number;
+    placeIds?: number[];
+    matriculeEtudiant?: unknown;
+    placeEtudianteId?: unknown;
+  };
+  if (
+    rawMatriculeEtudiant !== undefined &&
+    (typeof rawMatriculeEtudiant !== 'string' || rawMatriculeEtudiant.length > 64)
+  ) {
+    return response.status(400).json({ error: 'Le matricule étudiant est invalide.' });
+  }
+  const matriculeEtudiant = typeof rawMatriculeEtudiant === 'string'
+    ? rawMatriculeEtudiant.trim()
+    : '';
+  if (matriculeEtudiant && !FORMAT_MATRICULE_ETUDIANT.test(matriculeEtudiant)) {
+    return response.status(400).json({
+      error: 'Le matricule étudiant doit contenir 7 chiffres (ex. 1234567 ou e1234567).'
+    });
+  }
+  if (
+    rawPlaceEtudianteId !== undefined &&
+    (!Number.isSafeInteger(rawPlaceEtudianteId) || Number(rawPlaceEtudianteId) < 1)
+  ) {
+    return response.status(400).json({ error: 'La place étudiante est invalide.' });
+  }
+  const placeEtudianteId = typeof rawPlaceEtudianteId === 'number' ? rawPlaceEtudianteId : undefined;
   const ids = Array.isArray(placeIds) ? [...new Set(placeIds.map(String))] : [];
   if (!Number.isSafeInteger(seanceId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
     return response.status(400).json({ error: 'Sélectionnez de 1 à 8 places valides.' });
+  }
+  if (placeEtudianteId !== undefined && !ids.includes(String(placeEtudianteId))) {
+    return response.status(400).json({ error: 'La place étudiante doit faire partie de votre réservation.' });
   }
 
   const client = await pool.connect();
@@ -365,11 +422,11 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     retenue_par_utilisateur_id: number | null;
     retenue_expire_a: Date | null;
   }>;
-  let show: { titre: string; date_heure: Date };
+  let show: { titre: string; date_heure: Date; rabais_etudiant: boolean };
   try {
     await client.query('BEGIN');
     const { rows: shows } = await client.query(
-      `SELECT s.statut, s.date_heure, f.titre FROM seance s
+      `SELECT s.statut, s.date_heure, s.rabais_etudiant, f.titre FROM seance s
        JOIN film f ON f.id = s.film_id
        WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()
        FOR SHARE OF s`,
@@ -380,6 +437,11 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
       return response.status(409).json({ error: 'Cette séance n’accepte plus de réservation.' });
     }
     show = shows[0];
+    const rabaisEtudiantApplique = show.rabais_etudiant && matriculeEtudiant.length > 0;
+    if (rabaisEtudiantApplique && placeEtudianteId === undefined) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({ error: 'Choisissez la place étudiante à réduire.' });
+    }
     const result = await client.query(
       `SELECT ps.*, p.rangee, p.numero FROM place_seance ps
        JOIN place p ON p.id = ps.place_id
@@ -400,7 +462,22 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
       return response.status(409).json({ error: 'Une ou plusieurs rétentions ont expiré. Sélectionnez vos places à nouveau.' });
     }
     const code = `PT-${randomUUID().slice(0, 8).toUpperCase()}`;
-    const montantTotal = seats.reduce((total, seat) => total + Number(seat.prix), 0);
+    const montantAvantRabaisCentimes = seats.reduce(
+      (total, seat) => total + Math.round(Number(seat.prix) * 100),
+      0
+    );
+    const placeEtudiante = rabaisEtudiantApplique
+      ? seats.find((seat) => Number(seat.id) === placeEtudianteId)
+      : undefined;
+    if (rabaisEtudiantApplique && !placeEtudiante) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({ error: 'La place étudiante doit faire partie de votre réservation.' });
+    }
+    const rabaisCentimes = placeEtudiante
+      ? Math.round(Math.round(Number(placeEtudiante.prix) * 100) * 0.2)
+      : 0;
+    const montantTotalCentimes = montantAvantRabaisCentimes - rabaisCentimes;
+    const montantTotal = montantTotalCentimes / 100;
     const booking = await client.query(
       'INSERT INTO reservation (utilisateur_id, seance_id, code_billet, montant_total) VALUES ($1, $2, $3, $4) RETURNING id, code_billet, montant_total, creee_le',
       [request.user!.id, seanceId, code, montantTotal]
@@ -441,6 +518,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
   }
   response.status(201).json({
     reservation: { ...reservation, places: seats.map(({ id, rangee, numero }) => ({ id, rangee, numero })) },
+    rabaisEtudiantApplique: show.rabais_etudiant && matriculeEtudiant.length > 0,
     courrielEnvoye,
   });
 }));
@@ -793,6 +871,7 @@ app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async 
        f.sous_titre,
        f.spectacle_type,
        s.date_heure,
+       s.rabais_etudiant,
        sa.nom AS salle,
 
        COUNT(ps.id)
@@ -1141,7 +1220,8 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
     rangees,
     siegesParRangee,
     plan,
-    tarifs
+    tarifs,
+    rabaisEtudiant
   } = request.body;
 
   const starts = new Date(dateHeure);
@@ -1149,6 +1229,12 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
   if (!titre?.trim() || !Number.isFinite(starts.getTime())) {
     return response.status(400).json({
       error: 'Titre et date de séance valides requis.'
+    });
+  }
+
+  if (rabaisEtudiant !== undefined && typeof rabaisEtudiant !== 'boolean') {
+    return response.status(400).json({
+      error: 'L’état de la réduction étudiante est invalide.'
     });
   }
 
@@ -1226,11 +1312,12 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
     );
 
     const show = await client.query(
-      'INSERT INTO seance (salle_id, film_id, date_heure) VALUES ($1, $2, $3) RETURNING id',
+      'INSERT INTO seance (salle_id, film_id, date_heure, rabais_etudiant) VALUES ($1, $2, $3, $4) RETURNING id',
       [
         room.rows[0].id,
         film.rows[0].id,
-        starts
+        starts,
+        rabaisEtudiant === true
       ]
     );
 
