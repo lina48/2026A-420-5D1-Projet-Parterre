@@ -552,7 +552,8 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     const rabaisCentimes = placeEtudiante
       ? Math.round(Math.round(Number(placeEtudiante.prix) * 100) * 0.2)
       : 0;
-    const montantTotal = (montantAvantRabaisCentimes - rabaisCentimes) / 100;
+    const montantTotalCentimes = montantAvantRabaisCentimes - rabaisCentimes;
+    const montantTotal = montantTotalCentimes / 100;
     const booking = await client.query(
       'INSERT INTO reservation (utilisateur_id, seance_id, code_billet, montant_total) VALUES ($1, $2, $3, $4) RETURNING id, code_billet, montant_total, creee_le',
       [request.user!.id, sessionId, code, montantTotal]

@@ -159,7 +159,7 @@ h1, .intro-row h1, .booking-heading h1, .auth-form-side h1, .tickets-page h1, .a
 .booking-heading p span { padding: 0 5px; color: var(--dim); }
 .booking-status { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .live-label { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--green); font-family: var(--mono); font-size: 9px; }
-.presence-count { color: var(--muted); font-size: 10px; text-align: right; }
+.presence-count { color: var(--muted); font-size: 11px; text-align: right; }
 .hold-timer { display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid rgba(251, 146, 60, .3); border-radius: 10px; color: var(--amber); background: rgba(251, 146, 60, .08); font-family: var(--mono); font-size: 15px; }
 .hold-timer small { color: var(--muted); font-family: var(--sans); font-size: 10px; }
 .hold-timer.urgent { border-color: rgba(248, 113, 113, .55); color: #f87171; animation: timer-pulse 1s ease-in-out infinite; }
