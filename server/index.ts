@@ -436,17 +436,111 @@ app.post('/api/seances/:id/places/:placeId/retenir', requireAuth, asyncRoute(asy
   response.json({ place: change });
 }));
 
+app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async (request, response) => {
+  const rawIds: unknown = request.body?.placeIds;
+  const ids = Array.isArray(rawIds) ? [...new Set(rawIds.map(String))] : [];
+  if (
+    !ids.length ||
+    ids.length > 8 ||
+    ids.some((id) => !/^[1-9]\d*$/.test(id))
+  ) {
+    return response.status(400).json({ error: 'Choisissez un groupe de 1 à 8 places valides.' });
+  }
+
+  const client = await pool.connect();
+  let expires: Date;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT ps.id, ps.etat, ps.zone, ps.retenue_expire_a, p.rangee, p.numero, p.position_x, p.position_y,
+              s.date_heure, s.statut AS seance_statut
+       FROM place_seance ps
+       JOIN place p ON p.id = ps.place_id
+       JOIN seance s ON s.id = ps.seance_id
+       WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
+       ORDER BY ps.id
+       FOR UPDATE OF ps`,
+      [request.params.id, ids]
+    );
+
+    if (rows.length !== ids.length) {
+      await client.query('ROLLBACK');
+      return response.status(404).json({ error: 'Une ou plusieurs places sont introuvables.' });
+    }
+
+    const orderedSeats = [...rows].sort((a, b) => a.numero - b.numero);
+    const adjacent = orderedSeats.every((seat, index) => {
+      if (index === 0) return true;
+      const previous = orderedSeats[index - 1];
+      if (seat.rangee !== previous.rangee || seat.numero !== previous.numero + 1) return false;
+      if (seat.position_x != null && seat.position_y != null && previous.position_x != null && previous.position_y != null) {
+        const distance = Math.hypot(
+          Number(seat.position_x) - Number(previous.position_x),
+          Number(seat.position_y) - Number(previous.position_y)
+        );
+        return Number.isFinite(distance)
+          && distance <= 8
+          && Math.abs(Number(seat.position_y) - Number(previous.position_y)) <= 2;
+      }
+      return true;
+    });
+    if (!adjacent) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({ error: 'Les places du groupe doivent être géométriquement proches et côte à côte.' });
+    }
+
+    const first = rows[0];
+    if (first.seance_statut !== 'ouverte' || new Date(first.date_heure) <= new Date()) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({ error: 'Cette séance n’accepte plus de réservation.' });
+    }
+
+    if (rows.some((seat) =>
+      seat.zone === 'bloque' ||
+      seat.etat === 'bloquee' ||
+      seat.etat === 'vendue' ||
+      (seat.etat === 'retenue' && seat.retenue_expire_a > new Date())
+    )) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({ error: 'Une place du groupe vient d’être prise. Réessayez.' });
+    }
+
+    expires = new Date(Date.now() + 5 * 60 * 1000);
+    await client.query(
+      `UPDATE place_seance
+       SET etat = 'retenue', retenue_par_utilisateur_id = $1, retenue_expire_a = $2
+       WHERE id = ANY($3::bigint[])`,
+      [request.user!.id, expires, ids]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const places = ids.map((id) => ({
+    id,
+    etat: 'retenue' as const,
+    expireA: expires.toISOString()
+  }));
+  places.forEach((place) => io.to(`seance:${request.params.id}`).emit('place:etat_change', place));
+  response.json({ places });
+}));
+
 app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) => {
-  const { seanceId, placeIds } = request.body as { seanceId?: number; placeIds?: number[] };
+  const { seanceId, placeIds } = request.body as { seanceId?: string | number; placeIds?: Array<string | number> };
+  const sessionId = typeof seanceId === 'string' || typeof seanceId === 'number' ? String(seanceId) : '';
   const ids = Array.isArray(placeIds) ? [...new Set(placeIds.map(String))] : [];
-  if (!Number.isSafeInteger(seanceId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+  if (!/^[1-9]\d*$/.test(sessionId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id))) {
     return response.status(400).json({ error: 'Sélectionnez de 1 à 8 places valides.' });
   }
 
   const client = await pool.connect();
   let reservation: { id: number; code_billet: string; montant_total: string; creee_le: Date };
   let seats: Array<{
-    id: number;
+    id: string | number;
     rangee: string;
     numero: number;
     etat: string;
@@ -456,13 +550,14 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     retenue_expire_a: Date | null;
   }>;
   let show: { titre: string; date_heure: Date };
+  let ticketCodes: Array<{ placeId: string | number; code: string }> = [];
   try {
     await client.query('BEGIN');
     const { rows: shows } = await client.query(
       `SELECT s.statut, s.date_heure, f.titre FROM seance s
        JOIN film f ON f.id = s.film_id
        WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()`,
-      [seanceId]
+      [sessionId]
     );
     if (!shows.length) {
       await client.query('ROLLBACK');
@@ -474,7 +569,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
        JOIN place p ON p.id = ps.place_id
        WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
        ORDER BY ps.id FOR UPDATE OF ps`,
-      [seanceId, ids]
+      [sessionId, ids]
     );
     seats = result.rows;
     if (seats.length !== ids.length || seats.some((seat) =>
@@ -492,14 +587,17 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     const montantTotal = seats.reduce((total, seat) => total + Number(seat.prix), 0);
     const booking = await client.query(
       'INSERT INTO reservation (utilisateur_id, seance_id, code_billet, montant_total) VALUES ($1, $2, $3, $4) RETURNING id, code_billet, montant_total, creee_le',
-      [request.user!.id, seanceId, code, montantTotal]
+      [request.user!.id, sessionId, code, montantTotal]
     );
     reservation = booking.rows[0];
+    ticketCodes = [];
     for (const seat of seats) {
+      const ticketCode = `PT-${randomBytes(8).toString('hex').toUpperCase()}`;
       await client.query(
-        'INSERT INTO reservation_place (reservation_id, place_seance_id, seance_id) VALUES ($1, $2, $3)',
-        [reservation.id, seat.id, seanceId]
+        'INSERT INTO reservation_place (reservation_id, place_seance_id, seance_id, code_billet) VALUES ($1, $2, $3, $4)',
+        [reservation.id, seat.id, sessionId, ticketCode]
       );
+      ticketCodes.push({ placeId: seat.id, code: ticketCode });
     }
     await client.query(
       "UPDATE place_seance SET etat = 'vendue', retenue_par_utilisateur_id = NULL, retenue_expire_a = NULL WHERE id = ANY($1::bigint[])",
@@ -513,7 +611,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     client.release();
   }
 
-  ids.forEach((id) => io.to(`seance:${seanceId}`).emit('place:etat_change', { id, etat: 'vendue' }));
+  ids.forEach((id) => io.to(`seance:${sessionId}`).emit('place:etat_change', { id, etat: 'vendue' }));
   let courrielEnvoye = true;
   try {
     await sendTicketEmail({
@@ -523,13 +621,25 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
       startsAt: new Date(show.date_heure),
       seatCodes: seats.map(({ rangee, numero }) => `${rangee}${numero}`),
       ticketCode: reservation.code_billet,
+      tickets: seats.map((seat) => ({
+        seatCode: `${seat.rangee}${seat.numero}`,
+        code: ticketCodes.find((ticket) => ticket.placeId === seat.id)!.code
+      })),
     });
   } catch (error) {
     courrielEnvoye = false;
     console.error('Courriel de billet non envoyé.', error);
   }
   response.status(201).json({
-    reservation: { ...reservation, places: seats.map(({ id, rangee, numero }) => ({ id, rangee, numero })) },
+    reservation: {
+      ...reservation,
+      places: seats.map(({ id, rangee, numero }) => ({
+        id,
+        rangee,
+        numero,
+        code_billet: ticketCodes.find((ticket) => ticket.placeId === id)!.code
+      }))
+    },
     courrielEnvoye,
   });
 }));
@@ -599,7 +709,8 @@ app.get('/api/reservations', requireAuth, asyncRoute(async (request, response) =
        json_agg(
          json_build_object(
            'rangee', p.rangee,
-           'numero', p.numero
+           'numero', p.numero,
+           'code_billet', COALESCE(rp.code_billet, r.code_billet)
          )
          ORDER BY p.rangee, p.numero
        ) AS places
@@ -674,13 +785,83 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
     ? request.body.codeBillet.trim().toUpperCase()
     : '';
 
-  if (!/^PT-[A-F0-9]{8}$/.test(code)) {
+  if (!/^PT-(?:[A-F0-9]{8}|[A-F0-9]{16})$/.test(code)) {
     return response.status(400).json({ error: 'Le code du billet est invalide.' });
   }
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const { rows: ticketRows } = await client.query(
+      `SELECT
+         r.id,
+         rp.code_billet,
+         rp.active,
+         rp.valide_le,
+         s.date_heure,
+         f.titre,
+         u.nom AS client,
+         p.rangee,
+         p.numero
+       FROM reservation_place rp
+       JOIN reservation r ON r.id = rp.reservation_id
+       JOIN seance s ON s.id = r.seance_id
+       JOIN film f ON f.id = s.film_id
+       JOIN utilisateur u ON u.id = r.utilisateur_id
+       JOIN place_seance ps ON ps.id = rp.place_seance_id
+       JOIN place p ON p.id = ps.place_id
+       WHERE rp.code_billet = $1 AND rp.code_billet IS NOT NULL
+       FOR UPDATE OF rp, r`,
+      [code]
+    );
+
+    if (ticketRows.length) {
+      const ticket = ticketRows[0];
+      const { rows: reservationRows } = await client.query(
+        'SELECT statut FROM reservation WHERE id = $1',
+        [ticket.id]
+      );
+      if (reservationRows[0]?.statut !== 'confirmee' || !ticket.active) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Ce billet est annulé et ne peut pas être utilisé.' });
+      }
+
+      if (ticket.valide_le) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({
+          error: 'Ce billet a déjà été utilisé.',
+          billet: ticket
+        });
+      }
+
+      if (new Date(ticket.date_heure) <= new Date()) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Cette séance est déjà passée.' });
+      }
+
+      const { rows: validatedTicketRows } = await client.query(
+        `UPDATE reservation_place
+         SET valide_le = NOW(), valide_par_utilisateur_id = $1
+         WHERE code_billet = $2 AND valide_le IS NULL AND active = TRUE
+         RETURNING valide_le`,
+        [request.user!.id, code]
+      );
+      if (!validatedTicketRows.length) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
+      }
+
+      await client.query('COMMIT');
+      return response.json({
+        success: true,
+        billet: {
+          ...ticket,
+          valide_le: validatedTicketRows[0].valide_le,
+          code_billet: ticket.code_billet
+        }
+      });
+    }
+
     const { rows } = await client.query(
       `SELECT
          r.id,
@@ -723,6 +904,20 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       return response.status(409).json({ error: 'Cette séance est déjà passée.' });
     }
 
+    const { rows: individuallyValidatedRows } = await client.query(
+      `SELECT 1 FROM reservation_place
+       WHERE reservation_id = $1 AND active = TRUE AND valide_le IS NOT NULL
+       LIMIT 1 FOR UPDATE`,
+      [reservation.id]
+    );
+    if (individuallyValidatedRows.length) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({
+        error: 'Un billet individuel de cette réservation a déjà été utilisé.',
+        billet: reservation
+      });
+    }
+
     const { rows: validatedRows } = await client.query(
       `UPDATE reservation
        SET valide_le = NOW(), valide_par_utilisateur_id = $1
@@ -735,6 +930,13 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       await client.query('ROLLBACK');
       return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
     }
+
+    await client.query(
+      `UPDATE reservation_place
+       SET valide_le = NOW(), valide_par_utilisateur_id = $1
+       WHERE reservation_id = $2 AND active = TRUE AND valide_le IS NULL`,
+      [request.user!.id, reservation.id]
+    );
 
     await client.query('COMMIT');
     response.json({
