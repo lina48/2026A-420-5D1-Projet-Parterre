@@ -10,7 +10,10 @@ import { pool } from './db/pool';
 import { seed } from './db/seed';
 import { asyncRoute, createToken, requireAuth, requireManager, type AuthRequest, type User } from './middleware/auth';
 import { sendTicketEmail } from './email';
-import { deliverSessionModificationNotifications } from './session-notifications';
+import {
+  deliverSessionModificationNotifications,
+  deliverSessionCancellationNotifications,
+} from './session-notifications';
 import {
   buildGitHubAuthorizationUrl,
   getGitHubOAuthConfig,
@@ -831,6 +834,8 @@ app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async 
      JOIN salle sa ON sa.id = s.salle_id
      LEFT JOIN place_seance ps ON ps.seance_id = s.id
 
+     WHERE s.statut <> 'annulee'
+
      GROUP BY
        s.id,
        f.id,
@@ -1086,6 +1091,226 @@ if (date.getTime() <= Date.now()) {
     message: 'Séance modifiée. Notifications enregistrées pour envoi.'
   });
 }));
+
+
+app.delete(
+  '/api/gestion/seances/:id',
+  requireAuth,
+  requireManager,
+  asyncRoute(async (request, response) => {
+    const seanceId = request.params.id;
+    const rawMotif: unknown = request.body?.motif;
+
+    if (
+      typeof seanceId !== 'string' ||
+      !/^[1-9]\d*$/.test(seanceId)
+    ) {
+      return response.status(400).json({
+        error: 'Identifiant de séance invalide.',
+      });
+    }
+
+    if (
+      rawMotif !== undefined &&
+      (
+        typeof rawMotif !== 'string' ||
+        rawMotif.length > 500
+      )
+    ) {
+      return response.status(400).json({
+        error: 'Le motif doit contenir au maximum 500 caractères.',
+      });
+    }
+
+    const motif =
+      typeof rawMotif === 'string'
+        ? rawMotif.trim() || null
+        : null;
+
+    const client = await pool.connect();
+
+    let destinataires = 0;
+
+    try {
+      await client.query('BEGIN');
+
+      const { rows } = await client.query(
+        `SELECT
+           s.id,
+           s.date_heure,
+           s.statut,
+           f.titre
+         FROM seance s
+         JOIN film f ON f.id = s.film_id
+         WHERE s.id = $1
+         FOR UPDATE OF s`,
+        [seanceId]
+      );
+
+      const seance = rows[0];
+
+      if (!seance) {
+        await client.query('ROLLBACK');
+
+        return response.status(404).json({
+          error: 'Séance introuvable.',
+        });
+      }
+
+      if (seance.statut === 'annulee') {
+        await client.query('ROLLBACK');
+
+        return response.status(409).json({
+          error: 'Cette séance a déjà été annulée.',
+        });
+      }
+
+      if (
+        new Date(seance.date_heure).getTime() <= Date.now()
+      ) {
+        await client.query('ROLLBACK');
+
+        return response.status(409).json({
+          error: 'Une séance déjà passée ne peut pas être annulée.',
+        });
+      }
+
+      await client.query(
+        `SELECT id
+         FROM reservation
+         WHERE seance_id = $1
+         ORDER BY id
+         FOR UPDATE`,
+        [seanceId]
+      );
+
+      const notifications = await client.query(
+        `INSERT INTO notification_annulation_seance (
+           seance_id,
+           reservation_id,
+           courriel,
+           nom_client,
+           titre,
+           date_heure,
+           code_billet,
+           places,
+           motif
+         )
+         SELECT
+           $1,
+           r.id,
+           u.courriel,
+           u.nom,
+           $2,
+           $3,
+           r.code_billet,
+           COALESCE(
+             STRING_AGG(
+               p.rangee || p.numero::text,
+               ', '
+               ORDER BY p.rangee, p.numero
+             ),
+             ''
+           ),
+           $4
+         FROM reservation r
+         JOIN utilisateur u
+           ON u.id = r.utilisateur_id
+         LEFT JOIN reservation_place rp
+           ON rp.reservation_id = r.id
+           AND rp.active = TRUE
+         LEFT JOIN place_seance ps
+           ON ps.id = rp.place_seance_id
+         LEFT JOIN place p
+           ON p.id = ps.place_id
+         WHERE r.seance_id = $1
+           AND r.statut = 'confirmee'
+         GROUP BY r.id, u.id
+         ON CONFLICT (seance_id, reservation_id)
+         DO NOTHING
+         RETURNING id`,
+        [
+          seanceId,
+          seance.titre,
+          seance.date_heure,
+          motif,
+        ]
+      );
+
+      destinataires = notifications.rowCount ?? 0;
+
+      await client.query(
+        `UPDATE seance
+         SET statut = 'annulee',
+             annulee_le = NOW(),
+             motif_annulation = $2,
+             annulee_par_utilisateur_id = $3
+         WHERE id = $1`,
+        [
+          seanceId,
+          motif,
+          request.user!.id,
+        ]
+      );
+
+      await client.query(
+        `UPDATE reservation
+         SET statut = 'annulee'
+         WHERE seance_id = $1
+           AND statut = 'confirmee'`,
+        [seanceId]
+      );
+
+      await client.query(
+        `UPDATE reservation_place
+         SET active = FALSE
+         WHERE seance_id = $1`,
+        [seanceId]
+      );
+
+      await client.query(
+        `UPDATE place_seance
+         SET etat = 'libre',
+             retenue_par_utilisateur_id = NULL,
+             retenue_expire_a = NULL
+         WHERE seance_id = $1
+           AND etat IN ('vendue', 'retenue')`,
+        [seanceId]
+      );
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    io.to(`seance:${seanceId}`).emit(
+      'seance:annulee',
+      { id: Number(seanceId) }
+    );
+
+    if (destinataires > 0) {
+      void deliverSessionCancellationNotifications().catch(
+        (error) => {
+          console.error(
+            'Erreur des notifications d’annulation.',
+            error
+          );
+        }
+      );
+    }
+
+    return response.json({
+      success: true,
+      destinataires,
+      message:
+        'Séance annulée. Notifications enregistrées pour envoi.',
+    });
+  })
+);
+
 
 
 app.post('/api/gestion/seances/:id/notifications/reessayer', requireAuth, requireManager, asyncRoute(async (request, response) => {
@@ -1386,6 +1611,27 @@ setInterval(() => {
     console.error('Impossible de traiter les courriels en attente.', error);
   });
 }, 30000).unref();
+
+ void deliverSessionCancellationNotifications().catch(
+    (error) => {
+      console.error(
+        'Erreur lors de l’envoi des annulations.',
+        error
+      );
+    }
+  );
+
+  setInterval(() => {
+    void deliverSessionCancellationNotifications().catch(
+      (error) => {
+        console.error(
+          'Erreur lors du traitement des annulations.',
+          error
+        );
+      }
+    );
+  }, 30000).unref();
+  
   setInterval(async () => {
 
     try {

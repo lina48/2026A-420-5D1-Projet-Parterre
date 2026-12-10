@@ -407,3 +407,50 @@ CREATE INDEX IF NOT EXISTS idx_modification_seance_seance
 
 CREATE INDEX IF NOT EXISTS idx_notif_modification_queue
   ON notification_modification_seance (statut, prochain_essai_a);
+
+
+ALTER TABLE seance
+ADD COLUMN IF NOT EXISTS annulee_le TIMESTAMPTZ;
+
+ALTER TABLE seance
+ADD COLUMN IF NOT EXISTS motif_annulation VARCHAR(500);
+
+ALTER TABLE seance
+ADD COLUMN IF NOT EXISTS annulee_par_utilisateur_id BIGINT
+REFERENCES utilisateur(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS notification_annulation_seance (
+  id BIGSERIAL PRIMARY KEY,
+  seance_id BIGINT NOT NULL
+    REFERENCES seance(id) ON DELETE RESTRICT,
+  reservation_id BIGINT NOT NULL
+    REFERENCES reservation(id) ON DELETE RESTRICT,
+  courriel VARCHAR(255) NOT NULL,
+  nom_client VARCHAR(120) NOT NULL,
+  titre VARCHAR(255) NOT NULL,
+  date_heure TIMESTAMPTZ NOT NULL,
+  code_billet VARCHAR(50) NOT NULL,
+  places TEXT NOT NULL,
+  motif VARCHAR(500),
+  statut VARCHAR(20) NOT NULL DEFAULT 'en_attente'
+    CHECK (
+      statut IN (
+        'en_attente',
+        'en_cours',
+        'envoye',
+        'erreur'
+      )
+    ),
+  tentatives INTEGER NOT NULL DEFAULT 0,
+  prochain_essai_a TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  traitement_commence_a TIMESTAMPTZ,
+  envoye_le TIMESTAMPTZ,
+  erreur TEXT,
+  UNIQUE (seance_id, reservation_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_annulation
+ON notification_annulation_seance (
+  statut,
+  prochain_essai_a
+);

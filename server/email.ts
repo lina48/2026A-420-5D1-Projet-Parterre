@@ -140,3 +140,100 @@ export async function sendSessionModificationEmail(message: SessionModificationE
   });
 }
 
+
+export type SessionCancellationEmail = {
+  to: string;
+  name: string;
+  title: string;
+  startsAt: Date;
+  ticketCode: string;
+  seatCodes: string;
+  reason: string | null;
+};
+
+export async function sendSessionCancellationEmail(
+  message: SessionCancellationEmail
+) {
+  const host = process.env.SMTP_HOST;
+  const from = process.env.SMTP_FROM;
+  const port = Number(process.env.SMTP_PORT ?? 587);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASSWORD;
+
+  if (
+    !host ||
+    !from ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535 ||
+    Boolean(user) !== Boolean(pass)
+  ) {
+    throw new Error('Configuration SMTP incomplète.');
+  }
+
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    secure: process.env.SMTP_SECURE === 'true',
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+    ...(user && pass ? { auth: { user, pass } } : {}),
+  });
+
+  const date = message.startsAt.toLocaleString('fr-CA', {
+    timeZone: 'America/Toronto',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const reason = message.reason?.trim() ?? '';
+
+  const reasonText = reason
+    ? `\nMotif : ${reason}`
+    : '';
+
+  const reasonHtml = reason
+    ? `<p><strong>Motif :</strong> ${escapeHtml(reason)}</p>`
+    : '';
+
+  await transport.sendMail({
+    from,
+    to: message.to,
+    subject: `Annulation de votre séance Parterre · ${message.title}`,
+    text:
+      `Bonjour ${message.name},\n\n` +
+      `Nous vous informons que votre séance a été annulée.\n\n` +
+      `Spectacle : ${message.title}\n` +
+      `Date prévue : ${date}\n` +
+      `Places : ${message.seatCodes}\n` +
+      `Référence du billet : ${message.ticketCode}` +
+      `${reasonText}\n\n` +
+      `Votre billet n'est plus valide pour cette séance.\n` +
+      `Pour toute question concernant un éventuel remboursement, ` +
+      `veuillez contacter l'organisateur.\n\n` +
+      `Nous sommes désolés de ce changement.\n\n` +
+      `L'équipe Parterre`,
+    html:
+      `<p>Bonjour ${escapeHtml(message.name)},</p>` +
+      `<p><strong>Votre séance a été annulée.</strong></p>` +
+      `<p>Nous vous informons de l'annulation de la séance suivante :</p>` +
+      `<ul>` +
+      `<li><strong>Spectacle :</strong> ${escapeHtml(message.title)}</li>` +
+      `<li><strong>Date prévue :</strong> ${escapeHtml(date)}</li>` +
+      `<li><strong>Places :</strong> ${escapeHtml(message.seatCodes)}</li>` +
+      `<li><strong>Référence :</strong> ${escapeHtml(message.ticketCode)}</li>` +
+      `</ul>` +
+      reasonHtml +
+      `<p>Votre billet n'est plus valide pour cette séance.</p>` +
+      `<p>Pour toute question concernant un éventuel remboursement, ` +
+      `veuillez contacter l'organisateur.</p>` +
+      `<p>Nous sommes désolés de ce changement.</p>` +
+      `<p>L'équipe Parterre</p>`,
+  });
+}
+

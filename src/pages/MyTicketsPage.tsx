@@ -189,7 +189,7 @@ export default function MyTicketsPage({ user, notify }: Props) {
         </div>
 
         <div className="ticket-price">
-          {qrCodes[ticket.id] && (
+          {!isCancelled && qrCodes[ticket.id] && (
             <img
               className="ticket-qr"
               src={qrCodes[ticket.id]}

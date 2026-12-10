@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Users,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 
 import { api } from '../services/api';
@@ -61,6 +62,10 @@ export default function DashboardPage({ user }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteSuccess, setDeleteSuccess] = useState('');
+
   useEffect(() => {
     if (!user || user.role !== 'gestionnaire') {
       navigate('/');
@@ -86,6 +91,66 @@ export default function DashboardPage({ user }: Props) {
       setLoading(false);
     }
   }
+
+
+async function deleteSession(seance: Seance) {
+  if (deletingId !== null) return;
+
+  const motif = window.prompt(
+    `Motif de l'annulation de "${seance.titre}" (facultatif) :`,
+    ''
+  );
+
+  if (motif === null) return;
+
+  if (motif.length > 500) {
+    window.alert('Le motif ne peut pas dépasser 500 caractères.');
+    return;
+  }
+
+  const confirmation = window.confirm(
+    `Confirmer la suppression de "${seance.titre}" ?\n\n` +
+    `La séance et les réservations seront annulées.\n` +
+    `Les clients concernés recevront un courriel.\n` +
+    `Aucun remboursement automatique ne sera effectué.`
+  );
+
+  if (!confirmation) return;
+
+  setDeletingId(seance.id);
+  setDeleteError('');
+  setDeleteSuccess('');
+
+  try {
+    const result = await api<{
+      success: boolean;
+      destinataires: number;
+      message: string;
+    }>(
+      `/api/gestion/seances/${seance.id}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ motif }),
+      }
+    );
+
+    await loadDashboard();
+
+    setDeleteSuccess(
+      `La séance "${seance.titre}" a été annulée. ` +
+      `${result.destinataires} courriel(s) enregistré(s) pour envoi.`
+    );
+  } catch (error) {
+    setDeleteError(
+      error instanceof Error
+        ? error.message
+        : 'Impossible d’annuler la séance.'
+    );
+  } finally {
+    setDeletingId(null);
+  }
+}
+
 
   if (!user || user.role !== 'gestionnaire') {
     return null;
@@ -116,6 +181,18 @@ export default function DashboardPage({ user }: Props) {
 
   return (
     <section className="manager-dashboard">
+        
+        {deleteError && (
+  <div className="dashboard-delete-error" role="alert">
+    {deleteError}
+  </div>
+)}
+
+{deleteSuccess && (
+  <div className="dashboard-delete-success" role="status">
+    {deleteSuccess}
+  </div>
+)}
 
       {/* HEADER */}
 
@@ -496,15 +573,31 @@ export default function DashboardPage({ user }: Props) {
                   
                   </td>
 
-                  <td>
-                    <Link
-                      className="dashboard-edit-session"
-                      to={`/gestion/seances/${seance.id}/modifier`}
-                    >
-                      <Pencil size={14} />
-                      Modifier
-                    </Link>
-                  </td>
+                  
+<td>
+  <div className="dashboard-session-actions">
+    <Link
+      className="dashboard-edit-session"
+      to={`/gestion/seances/${seance.id}/modifier`}
+    >
+      <Pencil size={14} />
+      Modifier
+    </Link>
+
+    <button
+      type="button"
+      className="dashboard-delete-session"
+      disabled={deletingId !== null}
+      onClick={() => void deleteSession(seance)}
+    >
+      <Trash2 size={14} />
+      {deletingId === seance.id
+        ? 'Suppression...'
+        : 'Supprimer'}
+    </button>
+  </div>
+</td>
+
 
                 </tr>
 
