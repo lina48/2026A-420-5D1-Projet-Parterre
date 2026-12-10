@@ -6,6 +6,7 @@ import {
   Ticket,
   TrendingUp,
   Users,
+  Pencil,
 } from 'lucide-react';
 
 import { api } from '../services/api';
@@ -436,6 +437,7 @@ export default function DashboardPage({ user }: Props) {
                 <th>DISPO</th>
                 <th>REMPLISSAGE</th>
                 <th>RÉDUCTION ÉTUDIANTE</th>
+                <th>ACTIONS</th>
               </tr>
 
             </thead>
@@ -516,6 +518,7 @@ export default function DashboardPage({ user }: Props) {
 
                     </div>
 
+                  
                   </td>
 
                   <td>
@@ -531,9 +534,20 @@ export default function DashboardPage({ user }: Props) {
                     </label>
                   </td>
 
+                  <td>
+                    <Link
+                      className="dashboard-edit-session"
+                      to={`/gestion/seances/${seance.id}/modifier`}
+                    >
+                      <Pencil size={14} />
+                      Modifier
+                    </Link>
+                  </td>
+
                 </tr>
 
               ))}
+
 
             </tbody>
 

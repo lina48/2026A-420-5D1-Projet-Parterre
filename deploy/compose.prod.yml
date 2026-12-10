@@ -1,0 +1,31 @@
+# Surcharge de production : elle s'ajoute à docker-compose.yml.
+# Sur le serveur, la variable COMPOSE_FILE du .env active les deux fichiers ensemble.
+services:
+  app:
+    ports: !reset []
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET est obligatoire en production}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD est obligatoire en production}
+      DEMO_SPECTATOR_PASSWORD: ${DEMO_SPECTATOR_PASSWORD:?DEMO_SPECTATOR_PASSWORD est obligatoire en production}
+
+  mailpit:
+    # L'interface de Mailpit reste sur le serveur : on la consulte par un tunnel SSH.
+    ports: !override
+      - "127.0.0.1:8025:8025"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

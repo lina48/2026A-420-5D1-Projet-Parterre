@@ -203,3 +203,33 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
   - Le complément de #16 (filtres par salle, ville et date) est reporté au sprint 3.
   - Si la capacité manque au sprint 3, on abandonne d'abord #20 et #19, puis les autres ajouts selon leur priorité. #18 et #15 sont retirés avant tout `must`. Le déploiement en ligne et #12 restent prioritaires.
   - Estimer les nouvelles issues et réviser l'engagement du sprint 3 en fonction de la vélocité mesurée.
+
+## Jeudi 19 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #69 (données réelles), PR #72 : `seed()` sorti de `server/index.ts` dans `server/db/seed.ts`, vrais films et salles de Montréal, séances fictives annoncées dans la bannière et le README. PR sortie du brouillon, revue demandée à Lina.
+- **Avancement (Alexander)** : fusion de la PR #68 (journal du 5 novembre).
+- **Décision (Alexander)** : sortir `seed()` dans son propre fichier pour alléger `server/index.ts`, qui contenait toute la logique du serveur.
+
+## Jeudi 26 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : revue et fusion de la PR #73 de Lina (#16, filtres par date et salle), avec 3 choses à corriger : le compteur « SÉANCES », le plan du sprint 3 dans `04-sprints.md` et un commit sans numéro de ticket.
+- **Avancement (Alexander)** : #69, PR #72 mise à jour avec `main` (conflit de bannière réglé). PR #74 (programme sur 7 jours, #69) fusionnée après la revue de Lina.
+- **Décision (Alexander)** : repousser la fin des séances du seed au 5 janvier, pour que le programme sur 7 jours reste plein jusqu'à la fin du cours.
+
+## Jeudi 3 décembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #71, le site est en ligne sur une VM Azure depuis le 2 décembre au soir (Docker Compose, HTTPS avec Caddy) : connexion GitHub, réservation en direct et données gardées après un redémarrage. PR #79 ouverte, revue demandée à Karel.
+- **Avancement (Alexander)** : #69, PR #72 fusionnée après la revue de Lina.
+- **Blocage (Alexander, #72)** : à la revue, Lina voulait que la mise à jour d'une base existante garde les réservations.
+- **Résolution (Alexander)** : les séances de l'ancien seed sont fermées au lieu d'être supprimées, avec un test.
+- **Avancement (Alexander)** : revue de la PR #75 de Lina avec des changements demandés : conflit dans `ProgrammePage.tsx`, sous-total à 21 et non 24, capacité d'environ 15 points selon la formule de l'énoncé.
+- **Décision (Alexander)** : Alexander prend la présence (#80), parce que c'est une exigence obligatoire de la version finale et que personne ne l'avait. Issue #80 créée le jour même.

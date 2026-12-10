@@ -44,7 +44,7 @@ pour qu'un échec technique reste rattrapable).
 | `could` | #20 — Éditeur de plan de salle par glisser-déposer | 3 | 5 |
 | À préciser | #69 — Préparer des données réelles autorisées et conserver les données dans le volume Docker | 3 | 5 |
 | À préciser | #70 — Assistance après cinq minutes d'inactivité et suggestions de séances | Hors sprint 3 | À estimer |
-| À préciser | #71 — Données structurées et schéma ouvert pour les séances; hébergement sur Azure | 3 | 5 |
+| À préciser | #71 — Hébergement sur Azure (fait); données structurées JSON-LD et schéma ouvert abandonnés (voir `03-conception.md`) | 3 | 5 |
 
 Les estimations de #16, #19, #20, #69 et #71 et les critères détaillés de #12 restent à valider en équipe. #70 ne fait pas partie du sprint 3. Voir `04-sprints.md` pour le périmètre prévu.
 

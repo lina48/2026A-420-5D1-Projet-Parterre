@@ -46,7 +46,7 @@
 | #16 | Compléter les filtres par salle et date; le filtre par genre existe déjà | Programmation | 3 | Lina |
 | #69 | Préparer des données réelles et conserver les données dans Docker | Données et déploiement | 5 | Alexander |
 | #20 | Dessiner un plan de salle au glisser-déposer | Programmation | 5 | Hsiao Shan |
-| #71 | Rendre les séances découvrables par les IA et déployer sur Azure | Données et déploiement | 5 | Alexander |
+| #71 | Rendre les séances découvrables par les IA et déployer sur Azure | Données et déploiement | 5 | Alexander — Azure fait; JSON-LD abandonné |
 | #19 | Réserver et bloquer des places pour un groupe | Sélection en direct | 3 | Hsiao Shan |
 | [#80](https://github.com/lina48/2026A-420-5D1-Projet-Parterre/issues/80) | Voir qui consulte la même séance en direct | Sélection en direct | 3 | Alexander |
 | | **Total estimé** | | **40** | |
@@ -73,7 +73,7 @@ Le périmètre de 37 points initialement retenu vise à améliorer le projet et 
 - **#16 — Filtres.** Compléter la recherche par salle de cinéma ou de théâtre et par date, en conservant le filtre par genre existant.
 - **#69 — Données réelles et volume Docker.** Préparer des films, salles et séances réels à partir de sources autorisées, puis conserver les données dans le volume PostgreSQL de Docker entre les redémarrages. Prévoir une méthode de mise à jour qui ne remplace pas les réservations existantes; la suppression du volume reste destructive.
 - **#20 — Éditeur de salle.** Permettre au gestionnaire de dessiner un plan de salle par glisser-déposer, de l'enregistrer et de le réutiliser. Définir les règles de validation et l'effet des modifications sur les séances déjà vendues.
-- **#71 — Visibilité pour l'IA et Azure.** Prévoir des données structurées JSON-LD pour les pages publiques de séances et une description ouverte de l'API des séances, puis héberger le site sur Azure. La découverte et l'indexation par les moteurs ou les IA ne sont pas garanties; préciser l'environnement, les secrets et la base de données du déploiement.
+- **#71 — Visibilité pour l'IA et Azure.** Prévoir des données structurées JSON-LD pour les pages publiques de séances et une description ouverte de l'API des séances, puis héberger le site sur Azure. La découverte et l'indexation par les moteurs ou les IA ne sont pas garanties; préciser l'environnement, les secrets et la base de données du déploiement. **Mise à jour du 10 décembre :** le site est en ligne sur Azure; le JSON-LD et la description ouverte de l'API sont abandonnés (décision d'équipe, raison dans `03-conception.md`).
 - **#19 — Réservation de groupe.** Permettre la réservation et le blocage de places pour un groupe, sans algorithme de placement. Préciser les règles de blocage et vérifier la disponibilité au moment de la réservation.
 - **[Voir qui consulte la même séance en direct #80](https://github.com/lina48/2026A-420-5D1-Projet-Parterre/issues/80) — Présence en direct.** Sur la page d'une séance, le spectateur voit combien de personnes la consultent en ce moment. L'information est éphémère, diffusée par l'événement Socket.IO `place:presence` à la salle de la séance, sans nouvelle table; une personne qui ferme son onglet disparaît du compteur en quelques secondes. Cette version affiche seulement un nombre, pas de noms. Un identifiant de séance invalide est refusé côté serveur.
 
