@@ -729,7 +729,7 @@ app.get(
       'Salle',
       'Numéro de place',
       'Référence de commande',
-      'Prix payé (€)',
+      'Prix de la place ($)',
     ];
 
     const lines = [
