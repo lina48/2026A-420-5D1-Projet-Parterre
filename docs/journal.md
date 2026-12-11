@@ -239,3 +239,15 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Résolution (Alexander)** : les séances de l'ancien seed sont fermées au lieu d'être supprimées, avec un test.
 - **Avancement (Alexander)** : revue de la PR #75 de Lina avec des changements demandés : conflit dans `ProgrammePage.tsx`, sous-total à 21 et non 24, capacité d'environ 15 points selon la formule de l'énoncé.
 - **Décision (Alexander)** : Alexander prend la présence (#80), parce que c'est une exigence obligatoire de la version finale et que personne ne l'avait. Issue #80 créée le jour même.
+
+## Jeudi 10 décembre 2026
+
+- **Présences** : Lina, Karel, Alexander
+- **Avancement (Alexander)** : #80 (présence), PR #87 ouverte le 8 déc. : le nombre de personnes qui consultent une séance s'affiche, il redescend quand quelqu'un part et un identifiant de séance invalide est refusé, avec des tests. En attente d'une revue.
+- **Avancement (Alexander)** : #71, VM mise à jour avec `main` le 9 déc. : le vrai programme est en ligne et le billet de test du 3 déc. est resté.
+- **Avancement (Alexander)** : revue de la PR #84 de Lina (#15, réduction étudiante), approuvée le 9 déc. Revue de la PR #86 de Karel (#18, export CSV) aujourd'hui, avec des changements demandés : un test, un conflit à régler et la colonne en € à mettre en $.
+- **Avancement (Alexander)** : PR #90, fusionnée par Karel : abandon du JSON-LD noté dans `03-conception.md`, `02-backlog.md` et `04-sprints.md`, et entrées de journal manquantes. Ligne du sprint 3 d'Alexander ajoutée dans `05-equipe.md`.
+- **Avancement (Alexander)** : le prof a demandé de continuer le sprint et de commencer l'oral de lundi. PowerPoint vierge créé et partagé à l'équipe.
+- **Blocage (Alexander)** : l'ordinateur de Lina ne marche plus, alors elle ne peut pas relire la #87.
+- **Décision (Alexander)** : la #87 sera relue par Karel ou Hsiao Shan, le premier libre, parce que la présence est une exigence obligatoire et qu'il faut encore la tester sur le site en ligne après la fusion.
+- **Décision (équipe)** : le JSON-LD de #71 est abandonné, parce que ce n'est pas une exigence de la version finale et qu'avec une capacité d'environ 15 points on a gardé le temps pour le site en ligne, la présence et les tests.
