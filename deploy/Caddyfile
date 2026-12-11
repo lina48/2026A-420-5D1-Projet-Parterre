@@ -1,0 +1,3 @@
+parterre-albilan.eastus2.cloudapp.azure.com {
+    reverse_proxy app:3000
+}

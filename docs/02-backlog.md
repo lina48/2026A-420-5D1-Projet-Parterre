@@ -27,25 +27,28 @@ pour qu'un échec technique reste rattrapable).
 | #9 | Annuler sa réservation avant la séance | Réservation et billets | 3 | 2 | Lina |
 | #10 | Bloquer des places pour raison technique ou d'accessibilité | Programmation | 3 | 2 | Alexander |
 | #11 | Valider un billet à l'entrée de la salle | Exploitation | 5 | 2 | Karel |
-| #12 | Modifier ou annuler une séance déjà vendue | Programmation | 8 | 3 | Hsiao Shan |
-| #13 | Suivre le remplissage d'une séance en direct | Exploitation | 5 | 3 | Lina |
-| #14 | Confier le rôle de gestionnaire à un membre du personnel | Comptes et rôles | 3 | 3 | Alexander |
+| #12 | Modifier ou annuler une séance déjà vendue | Programmation | 3 | 3 | Karel |
+| #13 | Suivre le remplissage d'une séance en direct | Exploitation | 5 | 3 | Karel |
+| #14 | Confier le rôle de gestionnaire à un membre du personnel | Comptes et rôles | 3 | Hors sprint 3 | Alexander |
+| #80 | Voir qui consulte la même séance en direct | Sélection en direct | 3 | 3 | Alexander |
 
 ## Autres récits et travaux
 
 | Priorité | Récit ou travail | Sprint prévu | Points |
 |---|---|---|---|
-| `should` | #15 — Tarifs réduits, dont un tarif étudiant, et catégories de prix | 3 | 5 |
-| `should` | #16 — Compléter les filtres de l'affiche par salle, ville et date; le filtre par genre existe déjà | 3, complément du sprint 2 | À réestimer |
+| `should` | #15 — Obtenir 20 % de réduction étudiante sur une place avec un matricule | 3 | 5 |
+| `should` | #16 — Compléter les filtres de l'affiche par salle et date; le filtre par genre existe déjà | 3, complément du sprint 2 | 3 |
 | `should` | #17 — Courriel de confirmation avec le billet | Fait au sprint 2 | 3 |
 | `should` | #18 — Export CSV des places vendues d'une séance | 3 | 3 |
-| `could` | #19 — Suggestion des meilleures places libres pour un groupe | 3 | À estimer |
-| `could` | #20 — Éditeur de plan de salle par glisser-déposer | 3 | À estimer |
-| À préciser | #69 — Préparer des données réelles autorisées et conserver les données dans le volume Docker | 3 | À estimer |
-| À préciser | #70 — Assistance après cinq minutes d'inactivité et suggestions de séances | 3 | À estimer |
-| À préciser | #71 — Données structurées et schéma ouvert pour les séances; hébergement sur Azure | 3 | À estimer |
+| `could` | #19 — Réservation et blocage de places pour un groupe | 3 | 3 |
+| `could` | #20 — Éditeur de plan de salle par glisser-déposer | 3 | 5 |
+| À préciser | #69 — Préparer des données réelles autorisées et conserver les données dans le volume Docker | 3 | 5 |
+| À préciser | #70 — Assistance après cinq minutes d'inactivité et suggestions de séances | Hors sprint 3 | À estimer |
+| À préciser | #71 — Hébergement sur Azure (fait); données structurées JSON-LD et schéma ouvert abandonnés (voir `03-conception.md`) | 3 | 5 |
 
-Les priorités, estimations et critères détaillés des récits #69 à #71 restent à raffiner; voir `04-sprints.md` pour le périmètre prévu.
+Les estimations de #16, #19, #20, #69 et #71 et les critères détaillés de #12 restent à valider en équipe. #70 ne fait pas partie du sprint 3. Voir `04-sprints.md` pour le périmètre prévu.
+
+Pour le récit #20, le périmètre livré couvre la création d'un plan libre pour une nouvelle séance. L'enregistrement et la réutilisation de plans, ainsi que l'application d'un plan modifié à des séances déjà vendues, restent hors portée.
 
 **Hors portée (`won't`)** : paiement réel par carte (#21, l'étape de paiement est simulée), application mobile native (#22) et salles à placement libre non numéroté (#23).
 

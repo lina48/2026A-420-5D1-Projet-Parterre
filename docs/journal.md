@@ -120,6 +120,7 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 
 - **Présences** : Alexander et Hsiao Shan
 - **Avancement (Alexander)** : j'ai pris le récit #10 (bloquer des places). Route `bloquer` faite, et j'ai corrigé `retenir`, qui laissait retenir une place bloquée.
+- **Avancement (Karel)** : Aucun avancement dans github. Revérification des fonctionnalités développés au sprint 1
 - **Blocage (Alexander)** : `npm run dev` joint pas PostgreSQL (le `db` du compose publie pas de port). Je passe par `docker compose up --build`.
 - **Décisions (Alexander)** : bloquer change `etat`, jamais `zone`, pour pouvoir débloquer après. Seule une place `libre` peut être bloquée, sinon 409. Je réutilise `requireManager`.
 - **Prof** : il veut qu'on s'entende sur le changement de la rétro du sprint 1 et sur la vélocité. Bilan sprint 1 : 5 points sur 34. Le tableau du sprint 2 additionne 27 mais affiche 19.
@@ -134,6 +135,7 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 
 - **Présences** : Alexander, Hsiao Shan et Lina
 - **Avancement (Alexander)** : fusionné la #52 (connexion GitHub, Lina) et corrigé le bogue « retenue expirée » que le prof avait vu au sprint 1 (PR #53, une ligne).
+- **Avancement (Karel)** : Début du dévoleppement des fonctionnalités. (Oublie de commit dans ma branche)
 - **Point de contrôle 2** : moyen. Le prof a pas pu tester la connexion GitHub (pas de `.env` OAuth sur la machine de démo). Il la veut pour la démo de jeudi.
 - **Blocage (Alexander)** : `.env.example` mettait le callback sur le port 4000, mais Docker est sur 3000. J'avais aussi collé deux fois le nom de la variable dans mon `.env` : « erreur serveur ». Corrigé, la connexion GitHub marche en local.
 - **Décisions (Alexander)** : envoyer le `.env` complet au prof sur MIO avant jeudi 23 h 59. Mettre le callback sur 3000 dans `.env.example` et sortir `dist/` de Git (PR de ménage).
@@ -157,6 +159,7 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
 ## Jeudi 29 octobre 2026
 
 - **Présences** : Alexander et Hsiao Shan
+- **Avancement (Karel)** : Révision de mes fonctionnalités après l'ajout des fonctionnalités des autres
 - **Avancement (Lina)** : avant la séance, le 28 octobre, fusion de `main` et ajout du lien Mailpit à la confirmation d'envoi du billet; la notification reste visible 60 secondes.
 - **Blocage (Lina)** : après une réservation, il n'était pas évident où consulter le courriel capturé par Mailpit.
 - **Résolution (Lina)** : ajouter à la confirmation un lien direct vers la boîte Mailpit locale et garder cette notification visible pendant 60 secondes.
@@ -203,3 +206,67 @@ Journal tenu par l'équipe, une entrée par bloc de cours, rédigée à la fin d
   - Le complément de #16 (filtres par salle, ville et date) est reporté au sprint 3.
   - Si la capacité manque au sprint 3, on abandonne d'abord #20 et #19, puis les autres ajouts selon leur priorité. #18 et #15 sont retirés avant tout `must`. Le déploiement en ligne et #12 restent prioritaires.
   - Estimer les nouvelles issues et réviser l'engagement du sprint 3 en fonction de la vélocité mesurée.
+
+## Jeudi 19 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #69 (données réelles), PR #72 : `seed()` sorti de `server/index.ts` dans `server/db/seed.ts`, vrais films et salles de Montréal, séances fictives annoncées dans la bannière et le README. PR sortie du brouillon, revue demandée à Lina.
+- **Avancement (Alexander)** : fusion de la PR #68 (journal du 5 novembre).
+- **Avancement (Hsiao Shan)** : ajout d'un mode de placement libre dans l'assistant de création de séance. Le gestionnaire peut désormais cliquer ou glisser la souris sur un canevas pour placer chaque siège à une position arbitraire, puis choisir sa zone tarifaire ou l'effacer. La peinture par glissement est aussi disponible dans le mode grille, afin d'accélérer la construction de plans réguliers ou irréguliers. Les positions normalisées sont enregistrées avec chaque place et reproduites sur le plan de réservation du spectateur.
+- **Blocage (Hsiao Shan)** : les placements libres doivent rester simples à sauvegarder tout en étant compatibles avec les plans encore stockés sous forme de grille.
+- **Décision (Alexander)** : sortir `seed()` dans son propre fichier pour alléger `server/index.ts`, qui contenait toute la logique du serveur.
+- **Décision (Hsiao Shan)** : conserver le format de grille existant pour les salles actuelles et ajouter un tableau optionnel `planLibre` lors de la création. Les coordonnées en pourcentage sont enregistrées dans `place.position_x` et `place.position_y`, ce qui permet un affichage libre sans modifier les routes de réservation existantes.
+- **Avancement (Lina)** : #16 (filtres de l'affiche), filtres par date et par salle sur la page Programme, qui se combinent avec le filtre par genre déjà en place. PR #73 ouverte.
+- **Avancement (Lina)** : entrée du journal du 16 novembre et planification du sprint 3 dans `04-sprints.md` et `06-risques.md`.
+
+## Jeudi 26 novembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : revue et fusion de la PR #73 de Lina (#16, filtres par date et salle), avec 3 choses à corriger : le compteur « SÉANCES », le plan du sprint 3 dans `04-sprints.md` et un commit sans numéro de ticket.
+- **Avancement (Alexander)** : #69, PR #72 mise à jour avec `main` (conflit de bannière réglé). PR #74 (programme sur 7 jours, #69) fusionnée après la revue de Lina.
+- **Décision (Alexander)** : repousser la fin des séances du seed au 5 janvier, pour que le programme sur 7 jours reste plein jusqu'à la fin du cours.
+- **Avancement (Lina)** : PR #73, corrections demandées à la revue d'Alexander : le compteur « SÉANCES » compte maintenant les séances filtrées, #16 précise « salle et date » dans `02-backlog.md` et le plan du sprint 3 est mis à jour. PR fusionnée par Alexander.
+- **Avancement (Lina)** : récit #14 retiré du sprint 3 dans `04-sprints.md`.
+- **Avancement (Lina)** : revue et fusion de la PR #74 d'Alexander (#69, programme sur 7 jours).
+
+## Jeudi 3 décembre 2026
+
+_Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à partir de l'historique GitHub._
+
+- **Présences** : Lina, Karel, Hsiao Shan, Alexander
+- **Avancement (Alexander)** : #71, le site est en ligne sur une VM Azure depuis le 2 décembre au soir (Docker Compose, HTTPS avec Caddy) : connexion GitHub, réservation en direct et données gardées après un redémarrage. PR #79 ouverte, revue demandée à Karel.
+- **Avancement (Alexander)** : #69, PR #72 fusionnée après la revue de Lina.
+- **Blocage (Alexander, #72)** : à la revue, Lina voulait que la mise à jour d'une base existante garde les réservations.
+- **Résolution (Alexander)** : les séances de l'ancien seed sont fermées au lieu d'être supprimées, avec un test.
+- **Avancement (Alexander)** : revue de la PR #75 de Lina avec des changements demandés : conflit dans `ProgrammePage.tsx`, sous-total à 21 et non 24, capacité d'environ 15 points selon la formule de l'énoncé.
+- **Décision (Alexander)** : Alexander prend la présence (#80), parce que c'est une exigence obligatoire de la version finale et que personne ne l'avait. Issue #80 créée le jour même.
+- **Avancement (Lina)** : revue de la PR #72 d'Alexander (#69). Lina a demandé que la mise à jour d'une base existante garde les réservations. Fusionnée après la correction.
+- **Avancement (Lina)** : PR #75, suite à la revue d'Alexander : conflit avec `main` réglé, sous-total du sprint 3 corrigé (21 et non 24) et plan du sprint aligné sur la capacité dans `04-sprints.md`, `02-backlog.md` et `03-conception.md`.
+- **Avancement (Lina)** : branche de la PR #66 de Karel mise à jour avec `main`.
+
+## Jeudi 10 décembre 2026
+
+- **Présences** : Lina, Karel, Alexander
+- **Avancement (Alexander)** : #80 (présence), PR #87 ouverte le 8 déc. : le nombre de personnes qui consultent une séance s'affiche, il redescend quand quelqu'un part et un identifiant de séance invalide est refusé, avec des tests. En attente d'une revue.
+- **Avancement (Alexander)** : #71, VM mise à jour avec `main` le 9 déc. : le vrai programme est en ligne et le billet de test du 3 déc. est resté.
+- **Avancement (Alexander)** : revue de la PR #84 de Lina (#15, réduction étudiante), approuvée le 9 déc. Revue de la PR #86 de Karel (#18, export CSV) aujourd'hui, avec des changements demandés : un test, un conflit à régler et la colonne en € à mettre en $.
+- **Avancement (Alexander)** : PR #90, fusionnée par Karel : abandon du JSON-LD noté dans `03-conception.md`, `02-backlog.md` et `04-sprints.md`, et entrées de journal manquantes. Ligne du sprint 3 d'Alexander ajoutée dans `05-equipe.md`.
+- **Avancement (Alexander)** : le prof a demandé de continuer le sprint et de commencer l'oral de lundi. PowerPoint vierge créé et partagé à l'équipe.
+- **Blocage (Alexander)** : l'ordinateur de Lina ne marche plus, alors elle ne peut pas relire la #87.
+- **Décision (Alexander)** : la #87 sera relue par Karel ou Hsiao Shan, le premier libre, parce que la présence est une exigence obligatoire et qu'il faut encore la tester sur le site en ligne après la fusion.
+- **Décision (équipe)** : le JSON-LD de #71 est abandonné, parce que ce n'est pas une exigence de la version finale et qu'avec une capacité d'environ 15 points on a gardé le temps pour le site en ligne, la présence et les tests.
+- **Avancement (Lina)** : le 7 déc., fusion de la PR #75 : capacité du sprint 3 calculée selon la formule de l'énoncé (environ 15 points) et #14 noté hors sprint 3. Revue et fusion de la PR #79 d'Alexander (#71, déploiement Azure).
+- **Avancement (Lina)** : #15 (réduction étudiante), PR #84 ouverte le 7 déc. Aujourd'hui, suite à la revue d'Alexander, le matricule doit avoir 7 chiffres, avec ou sans « e » (ex. 1234567 ou e1234567). Sinon la réservation est refusée et la page affiche une erreur. Test ajouté et critère d'acceptation mis à jour dans `01-vision.md`.
+- **Blocage (Lina, #84)** : conflit avec `main` dans `DashboardPage.tsx` après la fusion de la #82 de Karel : les deux PR ajoutaient une colonne au tableau des séances.
+- **Résolution (Lina)** : les deux colonnes sont gardées (RÉDUCTION ÉTUDIANTE puis ACTIONS). La #84 a été fusionnée par Alexander après la CI verte.
+- **Résolution (Lina)** : la PR #87 d'Alexander (#80, présence) a finalement été relue par Lina le jour même : testée avec 2 connexions et des identifiants invalides, puis approuvée et fusionnée.
+- **Avancement (Lina)** : revue de la PR #77 de Hsiao Shan (#20, plan de salle au glisser-déposer) avec des changements demandés.
+- **Blocage (Hsiao Shan, #77)** : un merge de `main` dans `hsiaoshan` avait remplacé `server/index.ts`, ce qui effaçait le code serveur du plan libre et celui de la #85. La création d'une séance en placement libre répondait 400.
+- **Résolution (Hsiao Shan)** : `server/index.ts` restauré, numérotation des sièges corrigée, `.DS_Store` retiré et test `plan-libre` ajouté. La #77 a été fusionnée par Lina après une 2e revue.
+- **Blocage (Lina, #77)** : après la fusion, la case « Réduction étudiante de 20 % » apparaît en double à la première étape de la création d'une séance (résolution de conflit). À corriger.
+- **Avancement (Lina)** : fusion des PR #66 de Karel et #91 d'Alexander (journal et équipe).
+- **Décision (Lina)** : on vérifie seulement le format du matricule, pas s'il existe vraiment, parce que le paiement est fictif et qu'on n'a pas de registre étudiant.

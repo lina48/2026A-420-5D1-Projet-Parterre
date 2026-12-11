@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS place (
   type VARCHAR(20) NOT NULL DEFAULT 'standard'
     CHECK (type IN ('standard', 'accessible')),
 
+  position_x NUMERIC(6,3),
+  position_y NUMERIC(6,3),
+
   UNIQUE (salle_id, rangee, numero),
   UNIQUE (id, salle_id)
 );
@@ -64,6 +67,8 @@ CREATE TABLE IF NOT EXISTS seance (
 
   date_heure TIMESTAMPTZ NOT NULL,
 
+  rabais_etudiant BOOLEAN NOT NULL DEFAULT FALSE,
+
   statut VARCHAR(20) NOT NULL DEFAULT 'ouverte'
     CHECK (statut IN ('ouverte', 'fermee', 'annulee')),
 
@@ -71,6 +76,9 @@ CREATE TABLE IF NOT EXISTS seance (
 
   UNIQUE (id, salle_id)
 );
+
+ALTER TABLE seance
+  ADD COLUMN IF NOT EXISTS rabais_etudiant BOOLEAN NOT NULL DEFAULT FALSE;
 
 
 CREATE TABLE IF NOT EXISTS place_seance (
@@ -178,6 +186,11 @@ CREATE TABLE IF NOT EXISTS reservation_place (
   seance_id BIGINT NOT NULL,
 
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  code_billet VARCHAR(50),
+  valide_le TIMESTAMPTZ,
+  valide_par_utilisateur_id BIGINT
+    REFERENCES utilisateur(id)
+    ON DELETE SET NULL,
 
   PRIMARY KEY (
     reservation_id,
@@ -207,6 +220,33 @@ ALTER TABLE reservation
   ADD COLUMN IF NOT EXISTS valide_par_utilisateur_id BIGINT
     REFERENCES utilisateur(id)
     ON DELETE SET NULL;
+
+
+ALTER TABLE place
+  ADD COLUMN IF NOT EXISTS position_x NUMERIC(6,3);
+
+ALTER TABLE place
+  ADD COLUMN IF NOT EXISTS position_y NUMERIC(6,3);
+
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS code_billet VARCHAR(50);
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS valide_le TIMESTAMPTZ;
+
+ALTER TABLE reservation_place
+  ADD COLUMN IF NOT EXISTS valide_par_utilisateur_id BIGINT
+    REFERENCES utilisateur(id)
+    ON DELETE SET NULL;
+
+UPDATE reservation_place rp
+SET code_billet = 'PT-' || UPPER(SUBSTRING(MD5(rp.ctid::text || rp.reservation_id::text || rp.place_seance_id::text), 1, 16)),
+    valide_le = COALESCE(rp.valide_le, r.valide_le),
+    valide_par_utilisateur_id = COALESCE(rp.valide_par_utilisateur_id, r.valide_par_utilisateur_id)
+FROM reservation r
+WHERE r.id = rp.reservation_id
+  AND rp.code_billet IS NULL;
 
 
 ALTER TABLE salle
@@ -360,6 +400,10 @@ CREATE INDEX IF NOT EXISTS idx_reservation_utilisateur
 CREATE INDEX IF NOT EXISTS idx_reservation_code_billet
   ON reservation (code_billet);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reservation_place_code_billet
+  ON reservation_place (code_billet)
+  WHERE code_billet IS NOT NULL;
+
 
 CREATE INDEX IF NOT EXISTS idx_seance_date
   ON seance (
@@ -372,3 +416,38 @@ CREATE INDEX IF NOT EXISTS idx_place_seance_zone
     seance_id,
     zone
   );
+
+CREATE TABLE IF NOT EXISTS modification_seance (
+  id BIGSERIAL PRIMARY KEY,
+  seance_id BIGINT NOT NULL REFERENCES seance(id) ON DELETE CASCADE,
+  ancienne_date_heure TIMESTAMPTZ NOT NULL,
+  nouvelle_date_heure TIMESTAMPTZ NOT NULL,
+  motif VARCHAR(500),
+  modifiee_par BIGINT NOT NULL REFERENCES utilisateur(id) ON DELETE RESTRICT,
+  creee_le TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (ancienne_date_heure <> nouvelle_date_heure)
+);
+
+CREATE TABLE IF NOT EXISTS notification_modification_seance (
+  id BIGSERIAL PRIMARY KEY,
+  modification_id BIGINT NOT NULL REFERENCES modification_seance(id) ON DELETE CASCADE,
+  reservation_id BIGINT NOT NULL REFERENCES reservation(id) ON DELETE RESTRICT,
+  courriel VARCHAR(255) NOT NULL,
+  nom_client VARCHAR(120) NOT NULL,
+  code_billet VARCHAR(50) NOT NULL,
+  places TEXT NOT NULL,
+  statut VARCHAR(20) NOT NULL DEFAULT 'en_attente'
+    CHECK (statut IN ('en_attente', 'en_cours', 'envoye', 'erreur')),
+  tentatives INTEGER NOT NULL DEFAULT 0,
+  prochain_essai_a TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  traitement_commence_a TIMESTAMPTZ,
+  envoye_le TIMESTAMPTZ,
+  erreur TEXT,
+  UNIQUE (modification_id, reservation_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_modification_seance_seance
+  ON modification_seance (seance_id, creee_le DESC);
+
+CREATE INDEX IF NOT EXISTS idx_notif_modification_queue
+  ON notification_modification_seance (statut, prochain_essai_a);

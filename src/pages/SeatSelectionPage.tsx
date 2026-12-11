@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { Armchair, ArrowLeft, ArrowRight, Clock3, Film, LockKeyhole, CreditCard, X } from 'lucide-react';
 import { api } from '../services/api';
 import type { Seat, Session, User } from '../types';
+import { chooseGroupSeats } from '../utils/groupSeats';
 
 type Props = { user: User | null; notify: (message: ReactNode) => void };
 
@@ -24,6 +25,9 @@ const emptyPayment: FakePayment = {
   cvv: ''
 };
 
+// Même règle que le serveur : 7 chiffres, avec ou sans le préfixe « e ».
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+
 export default function SeatSelectionPage({ user, notify }: Props) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -34,11 +38,18 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   const [remaining, setRemaining] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [presence, setPresence] = useState<number | null>(null);
   const seatVersion = useRef(0);
   const refreshVersion = useRef(0);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [payment, setPayment] = useState<FakePayment>(emptyPayment);
   const [paymentError, setPaymentError] = useState('');
+  const [groupSizeInput, setGroupSizeInput] = useState('1');
+  const groupSize = Number(groupSizeInput);
+  const [automaticSeatIds, setAutomaticSeatIds] = useState<number[]>([]);
+  const [groupMessage, setGroupMessage] = useState('');
+  const [matriculeEtudiant, setMatriculeEtudiant] = useState('');
+  const [placeEtudianteSelectionneeId, setPlaceEtudianteSelectionneeId] = useState<number | null>(null);
   const isManager = user?.role === 'gestionnaire';
 
   async function refreshSeats() {
@@ -50,6 +61,8 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
   useEffect(() => {
     setLoading(true);
+    setMatriculeEtudiant('');
+    setPlaceEtudianteSelectionneeId(null);
     const version = seatVersion.current;
     const requestVersion = ++refreshVersion.current;
     Promise.all([
@@ -71,6 +84,10 @@ export default function SeatSelectionPage({ user, notify }: Props) {
     };
 
     socket.on('connect', synchronizeSeats);
+
+    socket.on('place:presence', (message: { total: number }) => {
+      setPresence(message.total);
+    });
 
     socket.on('place:etat_change', (change: {
       id: number;
@@ -129,20 +146,20 @@ export default function SeatSelectionPage({ user, notify }: Props) {
     }
   }
 
-  async function chooseSeat(seat: Seat) {
+  async function chooseSeat(seat: Seat): Promise<boolean> {
     if (isManager) {
       await toggleBlock(seat);
-      return;
+      return false;
     }
 
     if (
       seat.etat === 'vendue' ||
       (seat.etat === 'retenue' && !selected.includes(seat.id))
-    ) return;
+    ) return false;
 
     if (selected.includes(seat.id)) {
       setSelected((current) => current.filter((seatId) => seatId !== seat.id));
-      return;
+      return false;
     }
 
     if (!user) {
@@ -150,7 +167,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       navigate('/connexion', {
         state: { from: `/seances/${id}` }
       });
-      return;
+      return false;
     }
 
     setBusy(true);
@@ -174,16 +191,82 @@ export default function SeatSelectionPage({ user, notify }: Props) {
           retenue_expire_a: expiresAt
         } : item
       ));
+      return true;
     } catch (error) {
       notify((error as Error).message);
       await refreshSeats();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseGroupAutomatically() {
+    setGroupMessage('');
+    setAutomaticSeatIds([]);
+    if (selected.length) {
+      setGroupMessage('Retirez vos places déjà choisies avant de sélectionner un groupe automatiquement.');
+      return;
+    }
+
+    if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 8) {
+      setGroupMessage('Choisissez un nombre de personnes entre 1 et 8.');
+      return;
+    }
+
+    if (!user) {
+      notify('Connectez-vous pour réserver vos places.');
+      navigate('/connexion', { state: { from: `/seances/${id}` } });
+      return;
+    }
+
+    setBusy(true);
+    try {
+      let availableSeats = seats;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const selectedGroup = chooseGroupSeats(availableSeats, groupSize);
+        if (selectedGroup.length !== groupSize) {
+          setGroupMessage(`Il n’y a pas ${groupSize} places côte à côte disponibles. Essayez avec moins de personnes.`);
+          return;
+        }
+
+        try {
+          const held = await api<{ places: Array<{ id: number; etat: Seat['etat']; expireA: string }> }>(
+            `/api/seances/${id}/places/retenir-groupe`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ placeIds: selectedGroup.map((seat) => seat.id) })
+            }
+          );
+          const ids = held.places.map((place) => place.id);
+          const expiresAt = held.places[0]?.expireA;
+          setSelected(ids);
+          setAutomaticSeatIds(ids);
+          setSeats((current) => current.map((seat) => ids.includes(seat.id)
+            ? { ...seat, etat: 'retenue', retenue_expire_a: expiresAt }
+            : seat
+          ));
+          setGroupMessage(`${ids.length} places côte à côte ont été choisies et retenues. Vous pouvez continuer l’achat.`);
+          return;
+        } catch (error) {
+          if (attempt === 0 && (error as Error).message.includes('vient d’être prise')) {
+            const refreshed = await api<{ places: Seat[] }>(`/api/seances/${id}/plan`);
+            availableSeats = refreshed.places;
+            setSeats(availableSeats);
+            continue;
+          }
+          throw error;
+        }
+      }
+    } catch (error) {
+      setGroupMessage((error as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
   function openPayment() {
-    if (!selected.length || busy || remaining <= 0) return;
+    if (!selected.length || busy || remaining <= 0 || matriculeInvalide) return;
     setPaymentError('');
     setPaymentOpen(true);
   }
@@ -243,8 +326,10 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       }>('/api/reservations', {
         method: 'POST',
         body: JSON.stringify({
-          seanceId: Number(id),
-          placeIds: selected
+          seanceId: id,
+          placeIds: selected,
+          matriculeEtudiant: session?.rabais_etudiant ? matriculeEtudiant.trim() : undefined,
+          placeEtudianteId: rabaisEtudiantApplique ? placeEtudiante?.id : undefined
         })
       });
 
@@ -254,16 +339,17 @@ export default function SeatSelectionPage({ user, notify }: Props) {
       setExpiry(null);
       setRemaining(0);
       setSelected([]);
+      setPlaceEtudianteSelectionneeId(null);
 
       notify(result.courrielEnvoye
         ? <span>
-            Votre réservation est confirmée ! Votre billet a été envoyé. Consultez votre{' '}
+            Votre réservation est confirmée ! Consultez Mes billets pour partager les QR codes individuels avec votre groupe. Consultez aussi votre{' '}
             <a href="http://localhost:8025" target="_blank" rel="noopener noreferrer">
               boîte de réception sur Mailpit
             </a>{' '}
-            pour le retrouver. ({result.reservation.code_billet})
+            pour retrouver le récapitulatif.
           </span>
-        : `Réservation confirmée · ${result.reservation.code_billet}. Le courriel n’a pas pu être envoyé.`);
+        : 'Réservation confirmée. Retrouvez les QR codes individuels dans Mes billets pour les partager avec votre groupe. Le courriel n’a pas pu être envoyé.');
       navigate('/mes-reservations');
 
     } catch (error) {
@@ -365,7 +451,30 @@ export default function SeatSelectionPage({ user, notify }: Props) {
   }
 
   const chosenSeats = seats.filter((seat) => selected.includes(seat.id));
-  const total = chosenSeats.reduce((sum, seat) => sum + (Number(seat.prix) || 0), 0);
+  const subtotalCentimes = chosenSeats.reduce(
+    (sum, seat) => sum + Math.round((Number(seat.prix) || 0) * 100),
+    0
+  );
+  const placeEtudianteId = chosenSeats.some((seat) => seat.id === placeEtudianteSelectionneeId)
+    ? placeEtudianteSelectionneeId
+    : chosenSeats[0]?.id ?? null;
+  const placeEtudiante = chosenSeats.find((seat) => seat.id === placeEtudianteId);
+  const matriculeSaisi = matriculeEtudiant.trim();
+  const matriculeValide = FORMAT_MATRICULE_ETUDIANT.test(matriculeSaisi);
+  const matriculeInvalide = Boolean(session.rabais_etudiant && matriculeSaisi && !matriculeValide);
+  const rabaisEtudiantApplique = Boolean(
+    session.rabais_etudiant && matriculeValide && placeEtudiante
+  );
+  const prixPlaceEtudianteCentimes = placeEtudiante
+    ? Math.round((Number(placeEtudiante.prix) || 0) * 100)
+    : 0;
+  const rabaisCentimes = rabaisEtudiantApplique
+    ? Math.round(prixPlaceEtudianteCentimes * 0.2)
+    : 0;
+  const total = (subtotalCentimes - rabaisCentimes) / 100;
+  const subtotal = subtotalCentimes / 100;
+  const montantRabais = rabaisCentimes / 100;
+  const hasFreePlan = seats.some((seat) => seat.position_x != null && seat.position_y != null);
   const date = new Date(session.date_heure);
 
   const zoneLabels: Record<string, string> = {
@@ -409,7 +518,13 @@ export default function SeatSelectionPage({ user, notify }: Props) {
             <span className="live-pulse" />
             PLAN EN DIRECT
           </span>
-
+          {presence !== null && (
+            <span className="presence-count">
+              {presence === 1
+                ? '1 personne consulte cette séance'
+                : `${presence} personnes consultent cette séance`}
+            </span>
+          )}
           {expiry && (
             <span className={`hold-timer ${remaining <= 60 ? 'urgent' : ''}`}>
               <Clock3 size={14} />
@@ -422,12 +537,65 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
       <div className="booking-layout">
         <div className="seat-panel">
+          {!isManager && (
+            <section className="group-booking" aria-label="Réservation de places pour votre groupe">
+              <div className="group-booking-copy">
+                <strong>GroupePlace</strong>
+                <span>Indiquez le nombre de personnes : nous choisissons et retenons les meilleures places côte à côte.</span>
+              </div>
+              <label htmlFor="group-size">Personnes (1 à 8)</label>
+              <input
+                id="group-size"
+                type="number"
+                min={1}
+                max={8}
+                value={groupSizeInput}
+                onChange={(event) => {
+                  setGroupSizeInput(event.target.value);
+                  setAutomaticSeatIds([]);
+                  setGroupMessage('');
+                }}
+              />
+              <button
+                type="button"
+                className="button button-gold"
+                disabled={busy || !Number.isInteger(groupSize) || groupSize < 1 || groupSize > 8 || selected.length > 0}
+                onClick={() => void chooseGroupAutomatically()}
+              >
+                {busy ? 'Choix des places…' : 'Choisir mes places automatiquement'}
+              </button>
+              {groupMessage && (
+                <p className="group-message" role="status">{groupMessage}</p>
+              )}
+              {selected.length > 0 && (
+                <p className="group-message">Une sélection est déjà retenue. Vous pouvez continuer l’achat ou la modifier sur le plan.</p>
+              )}
+            </section>
+          )}
+
           <div className="screen-wrap">
             <div className="screen-glow" />
             <div className="screen-line" />
             <span>ÉCRAN</span>
           </div>
 
+          {hasFreePlan ? (
+            <div className="free-seat-view" aria-label="Plan libre des places">
+              {seats.map((seat) => (
+                <button
+                  key={seat.id}
+                  disabled={busy || seat.etat === 'vendue' || (seat.etat === 'bloquee' && !isManager) || (seat.etat === 'retenue' && !selected.includes(seat.id))}
+                  onClick={() => chooseSeat(seat)}
+                  className={`free-view-seat ${seat.etat} zone-${seat.zone ?? 'standard'} ${selected.includes(seat.id) ? 'selected' : ''} ${automaticSeatIds.includes(seat.id) ? 'recommended' : ''} ${seat.type === 'accessible' ? 'accessible' : ''}`}
+                  style={{ left: `${seat.position_x}%`, top: `${seat.position_y}%` }}
+                  title={`${seat.rangee}${seat.numero} · ${zoneLabels[seat.zone ?? 'standard'] ?? seat.zone} · ${Number(seat.prix) || 0} $ · ${seat.etat}`}
+                  aria-label={`Place ${seat.rangee}${seat.numero}, ${seat.etat}`}
+                >
+                  {seat.type === 'accessible' ? <Armchair size={12} /> : seat.numero}
+                </button>
+              ))}
+            </div>
+          ) : (
           <div
             className={`seat-grid ${maxColumns > 12 ? 'dense' : ''}`}
             aria-label="Plan des places"
@@ -464,6 +632,8 @@ export default function SeatSelectionPage({ user, notify }: Props) {
                         onClick={() => chooseSeat(seat)}
                         className={`seat ${seat.etat} zone-${seat.zone ?? 'standard'} ${
                           selected.includes(seat.id) ? 'selected' : ''
+                        } ${
+                          automaticSeatIds.includes(seat.id) ? 'recommended' : ''
                         } ${seat.type === 'accessible' ? 'accessible' : ''}`}
                         title={`${row}${seat.numero} · ${zoneLabels[seat.zone ?? 'standard'] ?? seat.zone} · ${Number(seat.prix) || 0} $ · ${seat.etat}`}
                         aria-label={`Place ${row}${seat.numero}, ${seat.etat}`}
@@ -478,6 +648,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
               );
             })}
           </div>
+          )}
 
           {[...zonePrices.keys()].some((zone) => zone !== 'standard') && (
             <div className="seat-legend zones">
@@ -542,14 +713,70 @@ export default function SeatSelectionPage({ user, notify }: Props) {
           <div className="chosen-seats">
             {chosenSeats.length
               ? chosenSeats.map((seat) => (
-                  <span className="chosen-pill" key={seat.id}>
+                  <span
+                    className={`chosen-pill${rabaisEtudiantApplique && seat.id === placeEtudiante?.id ? ' student-seat-pill' : ''}`}
+                    key={seat.id}
+                  >
                     {seat.rangee}{seat.numero} · {Number(seat.prix) || 0} $
+                    {rabaisEtudiantApplique && seat.id === placeEtudiante?.id ? ' · étudiant' : ''}
                   </span>
                 ))
               : <span className="muted-copy">Choisissez vos sièges dans le plan</span>}
           </div>
 
+          {session.rabais_etudiant && (
+            <div className="student-discount-entry">
+              <label htmlFor="matricule-etudiant">Matricule étudiant</label>
+              <input
+                id="matricule-etudiant"
+                type="text"
+                autoComplete="off"
+                maxLength={8}
+                value={matriculeEtudiant}
+                onChange={(event) => setMatriculeEtudiant(event.target.value)}
+                aria-invalid={matriculeInvalide}
+                aria-describedby={matriculeInvalide ? 'matricule-etudiant-erreur' : undefined}
+                placeholder="Ex. 1234567"
+              />
+              <small>Entrez votre matricule pour réduire de 20 % le prix d’une seule place.</small>
+              {matriculeInvalide && (
+                <p className="form-error" id="matricule-etudiant-erreur" role="alert">
+                  Le matricule doit contenir 7 chiffres (ex. 1234567 ou e1234567).
+                </p>
+              )}
+              {matriculeValide && chosenSeats.length > 1 && (
+                <>
+                  <label htmlFor="place-etudiante">Place bénéficiant de la réduction</label>
+                  <select
+                    id="place-etudiante"
+                    value={placeEtudiante?.id ?? ''}
+                    onChange={(event) => setPlaceEtudianteSelectionneeId(Number(event.target.value))}
+                  >
+                    {chosenSeats.map((seat) => (
+                      <option key={seat.id} value={seat.id}>
+                        Rangée {seat.rangee}, siège {seat.numero}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="summary-divider" />
+
+          {rabaisEtudiantApplique && (
+            <>
+              <div className="total-line">
+                <span>Sous-total</span>
+                <strong>{subtotal.toFixed(2).replace('.', ',')} $</strong>
+              </div>
+              <div className="total-line student-discount-total">
+                <span>Réduction étudiante (20 %)</span>
+                <strong>−{montantRabais.toFixed(2).replace('.', ',')} $</strong>
+              </div>
+            </>
+          )}
 
           <div className="total-line">
             <span>
@@ -562,7 +789,7 @@ export default function SeatSelectionPage({ user, notify }: Props) {
 
           <button
             className="button button-gold button-wide"
-            disabled={!selected.length || busy || remaining <= 0}
+            disabled={!selected.length || busy || remaining <= 0 || matriculeInvalide}
             onClick={openPayment}
           >
             Confirmer les places <ArrowRight size={16} />
