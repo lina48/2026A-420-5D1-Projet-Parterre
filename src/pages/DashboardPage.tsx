@@ -6,6 +6,7 @@ import {
   Ticket,
   TrendingUp,
   Users,
+  Download,
   Pencil,
 } from 'lucide-react';
 
@@ -90,6 +91,60 @@ export default function DashboardPage({ user }: Props) {
     }
   }
 
+
+async function exportSoldSeats() {
+  const token = localStorage.getItem('parterre-token');
+
+  if (!token) {
+    window.alert('Veuillez vous reconnecter.');
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      '/api/gestion/exports/places-vendues.csv',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(
+        result.error || 'Impossible d’exporter les ventes.'
+      );
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+
+    const filename =
+      `parterre-ventes-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => {
+      window.URL.revokeObjectURL(url);
+    }, 1000);
+
+  } catch (error) {
+    window.alert(
+      error instanceof Error
+        ? error.message
+        : 'Erreur pendant l’exportation.'
+    );
+  }
+}
   async function updateStudentDiscount(seanceId: number, rabaisEtudiant: boolean) {
     setDiscountError('');
     setSavingDiscountFor(seanceId);
@@ -159,6 +214,16 @@ export default function DashboardPage({ user }: Props) {
             <RefreshCw size={16} />
             Actualiser
           </button>
+
+          <button
+            type="button"
+            className="dashboard-refresh"
+            onClick={() => void exportSoldSeats()}
+          >
+            <Download size={16} />
+            Exporter les ventes (CSV)
+          </button>
+
 
           <Link
             className="dashboard-new-session"

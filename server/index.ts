@@ -918,6 +918,126 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
    DASHBOARD GESTIONNAIRE
 ========================= */
 
+app.get(
+  '/api/gestion/exports/places-vendues.csv',
+  requireAuth,
+  requireManager,
+  asyncRoute(async (_request, response) => {
+    const { rows } = await pool.query<{
+      seance_id: string;
+      titre: string;
+      date_heure: Date;
+      salle: string;
+      rangee: string;
+      numero: number;
+      reference_commande: string;
+      prix_paye: string;
+    }>(
+      `SELECT
+         s.id AS seance_id,
+         f.titre,
+         s.date_heure,
+         sa.nom AS salle,
+         p.rangee,
+         p.numero,
+         r.code_billet AS reference_commande,
+         ps.prix AS prix_paye
+       FROM reservation r
+       JOIN reservation_place rp
+         ON rp.reservation_id = r.id
+       JOIN place_seance ps
+         ON ps.id = rp.place_seance_id
+       JOIN place p
+         ON p.id = ps.place_id
+       JOIN seance s
+         ON s.id = r.seance_id
+       JOIN salle sa
+         ON sa.id = s.salle_id
+       JOIN film f
+         ON f.id = s.film_id
+       WHERE r.statut = 'confirmee'
+         AND rp.active = TRUE
+         AND ps.etat = 'vendue'
+       ORDER BY
+         s.date_heure,
+         s.id,
+         p.rangee,
+         p.numero,
+         r.id`
+    );
+
+    function csvCell(value: unknown) {
+      const text = String(value ?? '');
+      const safe = /^\s*[=+\-@]/.test(text)
+        ? `'${text}`
+        : text;
+
+      return `"${safe.replace(/"/g, '""')}"`;
+    }
+
+    const headers = [
+      'Séance',
+      'Date et heure',
+      'Salle',
+      'Numéro de place',
+      'Référence de commande',
+      'Prix de la place ($)',
+    ];
+
+    const lines = [
+      headers.map(csvCell).join(';'),
+    ];
+
+    for (const row of rows) {
+      const date = new Date(row.date_heure);
+
+      const dateFormatee = date.toLocaleString('fr-CA', {
+        timeZone: 'America/Toronto',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+
+      const prix = Number(row.prix_paye)
+        .toFixed(2)
+        .replace('.', ',');
+
+      const values = [
+        `${row.titre} (#${row.seance_id})`,
+        dateFormatee,
+        row.salle,
+        `${row.rangee}${row.numero}`,
+        row.reference_commande,
+        prix,
+      ];
+
+      lines.push(values.map(csvCell).join(';'));
+    }
+
+    const csv = '\uFEFF' + lines.join('\r\n') + '\r\n';
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    response.setHeader(
+      'Content-Type',
+      'text/csv; charset=utf-8'
+    );
+
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="parterre-ventes-${today}.csv"`
+    );
+
+    response.setHeader('Cache-Control', 'no-store');
+
+    response.status(200).send(csv);
+  })
+);
+
+
 app.get('/api/gestion/dashboard', requireAuth, requireManager, asyncRoute(async (_request, response) => {
 
   const statsResult = await pool.query(
