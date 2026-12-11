@@ -215,6 +215,9 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Avancement (Alexander)** : #69 (données réelles), PR #72 : `seed()` sorti de `server/index.ts` dans `server/db/seed.ts`, vrais films et salles de Montréal, séances fictives annoncées dans la bannière et le README. PR sortie du brouillon, revue demandée à Lina.
 - **Avancement (Alexander)** : fusion de la PR #68 (journal du 5 novembre).
 - **Avancement (Hsiao Shan)** : ajout d'un mode de placement libre dans l'assistant de création de séance. Le gestionnaire peut désormais cliquer ou glisser la souris sur un canevas pour placer chaque siège à une position arbitraire, puis choisir sa zone tarifaire ou l'effacer. La peinture par glissement est aussi disponible dans le mode grille, afin d'accélérer la construction de plans réguliers ou irréguliers. Les positions normalisées sont enregistrées avec chaque place et reproduites sur le plan de réservation du spectateur.
+- **Avancement (Karel)** : Travail sur le Dashboard du gestionnaire et amélioration de l'affichage des séances et des réservations.
+- **Avancement (Karel)** : Analyse des modifications nécessaires pour permettre à un gestionnaire de modifier une séance déjà créée.
+- **Décision (Karel)** : Conserver la structure et le style existants du Dashboard pour intégrer les nouvelles fonctionnalités.
 - **Blocage (Hsiao Shan)** : les placements libres doivent rester simples à sauvegarder tout en étant compatibles avec les plans encore stockés sous forme de grille.
 - **Décision (Alexander)** : sortir `seed()` dans son propre fichier pour alléger `server/index.ts`, qui contenait toute la logique du serveur.
 - **Décision (Hsiao Shan)** : conserver le format de grille existant pour les salles actuelles et ajouter un tableau optionnel `planLibre` lors de la création. Les coordonnées en pourcentage sont enregistrées dans `place.position_x` et `place.position_y`, ce qui permet un affichage libre sans modifier les routes de réservation existantes.
@@ -228,6 +231,9 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Présences** : Lina, Karel, Hsiao Shan, Alexander
 - **Avancement (Alexander)** : revue et fusion de la PR #73 de Lina (#16, filtres par date et salle), avec 3 choses à corriger : le compteur « SÉANCES », le plan du sprint 3 dans `04-sprints.md` et un commit sans numéro de ticket.
 - **Avancement (Alexander)** : #69, PR #72 mise à jour avec `main` (conflit de bannière réglé). PR #74 (programme sur 7 jours, #69) fusionnée après la revue de Lina.
+- **Avancement (Karel)** : Développement de la fonctionnalité de modification des séances, permettant de changer la date et l'heure d'une représentation.
+- **Avancement (Karel)** : Ajout d'une page de modification et du système de notification par courriel pour informer les clients ayant déjà réservé.
+- **Blocage (Karel)** : Ajustements nécessaires entre le frontend, les routes API et la base de données pour assurer le bon fonctionnement des modifications.
 - **Décision (Alexander)** : repousser la fin des séances du seed au 5 janvier, pour que le programme sur 7 jours reste plein jusqu'à la fin du cours.
 - **Avancement (Lina)** : PR #73, corrections demandées à la revue d'Alexander : le compteur « SÉANCES » compte maintenant les séances filtrées, #16 précise « salle et date » dans `02-backlog.md` et le plan du sprint 3 est mis à jour. PR fusionnée par Alexander.
 - **Avancement (Lina)** : récit #14 retiré du sprint 3 dans `04-sprints.md`.
@@ -245,6 +251,9 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Résolution (Alexander)** : les séances de l'ancien seed sont fermées au lieu d'être supprimées, avec un test.
 - **Avancement (Alexander)** : revue de la PR #75 de Lina avec des changements demandés : conflit dans `ProgrammePage.tsx`, sous-total à 21 et non 24, capacité d'environ 15 points selon la formule de l'énoncé.
 - **Décision (Alexander)** : Alexander prend la présence (#80), parce que c'est une exigence obligatoire de la version finale et que personne ne l'avait. Issue #80 créée le jour même.
+- **Avancement (Karel)** : Finalisation et vérification de la fonctionnalité de modification des séances et des notifications envoyées aux clients.
+- **Avancement (Karel)** : Amélioration du Dashboard avec une actualisation automatique des statistiques toutes les 10 secondes.
+- **Avancement (Karel)** : Ajustement du calcul du taux de remplissage pour prendre en compte uniquement les séances ouvertes et à venir.
 - **Avancement (Lina)** : revue de la PR #72 d'Alexander (#69). Lina a demandé que la mise à jour d'une base existante garde les réservations. Fusionnée après la correction.
 - **Avancement (Lina)** : PR #75, suite à la revue d'Alexander : conflit avec `main` réglé, sous-total du sprint 3 corrigé (21 et non 24) et plan du sprint aligné sur la capacité dans `04-sprints.md`, `02-backlog.md` et `03-conception.md`.
 - **Avancement (Lina)** : branche de la PR #66 de Karel mise à jour avec `main`.
@@ -273,6 +282,10 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Avancement (Hsiao Shan,#85)** : Corriger le blocage côté serveur.
 - **Avancement (Hsiao Shan,#85)** : Corriger le blocage de côté serveur.
 - **Blocage (Hsiao Shan, #77)** : un merge de `main` dans `hsiaoshan` avait remplacé `server/index.ts`, ce qui effaçait le code serveur du plan libre et celui de la #85. La création d'une séance en placement libre répondait 400.
+- **Avancement (Karel)** : Développement de l'exportation des places vendues en fichier CSV, accessible aux gestionnaires depuis le Dashboard.
+- **Avancement (Karel)** : Ajout des tests pour vérifier qu'un gestionnaire peut exporter les ventes et qu'un spectateur ne possède pas les permissions nécessaires.
+- **Blocage (Karel)** : Résolution des conflits Git entre la branche fichier-csv et main dans DashboardPage.tsx.
+- **Avancement (Karel)** : Correction de la devise utilisée dans le fichier CSV et conservation des fonctionnalités existantes lors de la fusion des branches.
 - **Résolution (Hsiao Shan)** : `server/index.ts` restauré, numérotation des sièges corrigée, `.DS_Store` retiré et test `plan-libre` ajouté. La #77 a été fusionnée par Lina après une 2e revue.
 - **Blocage (Lina, #77)** : après la fusion, la case « Réduction étudiante de 20 % » apparaît en double à la première étape de la création d'une séance (résolution de conflit). À corriger.
 - **Avancement (Lina)** : fusion des PR #66 de Karel et #91 d'Alexander (journal et équipe).
