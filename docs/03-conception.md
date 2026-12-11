@@ -309,13 +309,13 @@ Le client n'émet aucun événement : les actions (retenir, confirmer) passent p
 - **Options envisagées.** (a) Authentifier chaque connexion avec le JWT; (b) connexions anonymes en lecture seule, toutes les écritures par l'API REST.
 - **Décision.** (b). Le client s'authentifie pas. Il envoie juste `seance:rejoindre` et `seance:quitter` pour entrer dans la room `seance:<id>` ou en sortir, et il écoute `place:etat_change` et `place:retenue_expiree`. Retenir, réserver, annuler et bloquer passent par l'API REST avec `requireAuth`.
 - **Raison.** Ce qui est diffusé (une place et son nouvel état) est déjà public : `GET /api/seances/:id/plan` demande pas de connexion. Une seule porte d'écriture, c'est moins de contrôles de permissions à dupliquer.
-- **Ce que ça coûte.** N'importe qui peut rejoindre la room de n'importe quelle séance. Le serveur valide pas encore l'identifiant reçu (entier positif, séance qui existe) : c'est la prochaine amélioration. Si on ajoute un jour un événement privé, il faudra authentifier la connexion avec le JWT.
+- **Ce que ça coûte.** N'importe qui peut rejoindre la room de n'importe quelle séance. Depuis #80, le serveur valide l'identifiant reçu (entier positif, séance qui existe) et refuse les autres. Si on ajoute un jour un événement privé, il faudra authentifier la connexion avec le JWT.
 
 ## Notes complémentaires (demandées par le prof, hors sprint 1)
 
 Trois ajouts discutés avec le professeur, esquissés ici, détaillés au raffinement du backlog :
 
-- **Présence en direct (#80)** : afficher le nombre de personnes qui consultent une séance, sans noms. Pas de nouvelle entité en base — une information éphémère diffusée par un nouvel événement Socket.IO, `place:presence`, sur le même modèle que `place:etat_change`. La validation des identifiants de séance et le retrait des personnes déconnectées sont prévus.
+- **Présence en direct (#80)** : afficher le nombre de personnes qui consultent une séance, sans noms. Pas de nouvelle entité en base — une information éphémère diffusée par un nouvel événement Socket.IO, `place:presence`, sur le même modèle que `place:etat_change`. Le serveur refuse un id de séance invalide, et le nombre redescend quand quelqu'un quitte la séance ou ferme son onglet.
 - **Assistance sur hésitation** : une aide qui apparaît si l'utilisateur reste inactif trop longtemps sur `/seances/:id`. Détecté côté client (minuteur d'inactivité); ne touche pas le modèle de données du sprint 1.
 - **Interopérabilité avec des agents externes (abandonnée)** : exposer les séances dans un format structuré et lisible par des outils comme ChatGPT (ex. JSON-LD ou schéma ouvert sur `/api/seances`). S'appuie sur l'API déjà prévue, sans nouvelle entité.
 
