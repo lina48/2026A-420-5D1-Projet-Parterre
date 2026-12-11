@@ -10,6 +10,7 @@ import { pool } from './db/pool';
 import { seed } from './db/seed';
 import { asyncRoute, createToken, requireAuth, requireManager, type AuthRequest, type User } from './middleware/auth';
 import { sendTicketEmail } from './email';
+import { areSeatsAdjacent } from '../src/utils/groupSeats';
 import { deliverSessionModificationNotifications } from './session-notifications';
 import {
   buildGitHubAuthorizationUrl,
@@ -25,6 +26,7 @@ const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: { origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173' } });
 const port = Number(process.env.PORT ?? 4000);
 const here = path.dirname(fileURLToPath(import.meta.url));
+const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
 
 app.use(express.json());
 
@@ -272,7 +274,6 @@ app.get('/api/seances', asyncRoute(async (request, response) => {
 app.patch('/api/seances/:id/tarif-etudiant', requireAuth, requireManager, asyncRoute(async (request, response) => {
   const seanceId = Number(request.params.id);
   const { rabaisEtudiant } = request.body as { rabaisEtudiant?: unknown };
-
   if (!Number.isSafeInteger(seanceId) || seanceId < 1 || typeof rabaisEtudiant !== 'boolean') {
     return response.status(400).json({ error: 'Séance et état de la réduction étudiante valides requis.' });
   }
@@ -297,6 +298,8 @@ app.get('/api/seances/:id/plan', asyncRoute(async (request, response) => {
        p.rangee,
        p.numero,
        p.type,
+       p.position_x,
+       p.position_y,
        ps.etat,
        ps.zone,
        ps.prix,
@@ -366,8 +369,79 @@ app.post('/api/seances/:id/places/:placeId/retenir', requireAuth, asyncRoute(asy
   response.json({ place: change });
 }));
 
-// Matricule du cégep : 7 chiffres, avec ou sans le préfixe « e » (ex. 1234567 ou e1234567).
-const FORMAT_MATRICULE_ETUDIANT = /^[eE]?\d{7}$/;
+app.post('/api/seances/:id/places/retenir-groupe', requireAuth, asyncRoute(async (request, response) => {
+  const rawIds: unknown = request.body?.placeIds;
+  const ids = Array.isArray(rawIds) ? [...new Set(rawIds.map(String))] : [];
+  if (!ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id))) {
+    return response.status(400).json({ error: 'Choisissez un groupe de 1 à 8 places valides.' });
+  }
+
+  const client = await pool.connect();
+  let expires: Date;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT ps.id, ps.etat, ps.zone, ps.retenue_expire_a, p.rangee, p.numero, p.position_x, p.position_y,
+              s.date_heure, s.statut AS seance_statut
+       FROM place_seance ps
+       JOIN place p ON p.id = ps.place_id
+       JOIN seance s ON s.id = ps.seance_id
+       WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
+       FOR UPDATE OF ps`,
+      [request.params.id, ids]
+    );
+
+    if (rows.length !== ids.length) {
+      await client.query('ROLLBACK');
+      return response.status(404).json({ error: 'Une ou plusieurs places sont introuvables.' });
+    }
+
+    const first = rows[0];
+    if (first.seance_statut !== 'ouverte' || new Date(first.date_heure) <= new Date()) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({ error: 'Cette séance n’accepte plus de réservation.' });
+    }
+
+    const { rows: layoutSeats } = await client.query(
+      `SELECT p.rangee, p.numero, p.position_x, p.position_y
+       FROM place_seance ps
+       JOIN place p ON p.id = ps.place_id
+       WHERE ps.seance_id = $1 AND p.rangee = ANY($2::varchar[])
+       ORDER BY p.rangee, p.numero`,
+      [request.params.id, [...new Set(rows.map((seat) => seat.rangee))]]
+    );
+    if (!areSeatsAdjacent(rows, layoutSeats)) {
+      await client.query('ROLLBACK');
+      return response.status(400).json({ error: 'Les places du groupe doivent être géométriquement proches et côte à côte.' });
+    }
+
+    if (rows.some((seat) =>
+      seat.zone === 'bloque' || seat.etat === 'bloquee' || seat.etat === 'vendue' ||
+      (seat.etat === 'retenue' && seat.retenue_expire_a > new Date())
+    )) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({ error: 'Une place du groupe vient d’être prise. Réessayez.' });
+    }
+
+    expires = new Date(Date.now() + 5 * 60 * 1000);
+    await client.query(
+      `UPDATE place_seance
+       SET etat = 'retenue', retenue_par_utilisateur_id = $1, retenue_expire_a = $2
+       WHERE id = ANY($3::bigint[])`,
+      [request.user!.id, expires, ids]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const places = ids.map((id) => ({ id, etat: 'retenue' as const, expireA: expires.toISOString() }));
+  places.forEach((place) => io.to(`seance:${request.params.id}`).emit('place:etat_change', place));
+  response.json({ places });
+}));
 
 app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) => {
   const {
@@ -376,11 +450,12 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     matriculeEtudiant: rawMatriculeEtudiant,
     placeEtudianteId: rawPlaceEtudianteId
   } = request.body as {
-    seanceId?: number;
-    placeIds?: number[];
+    seanceId?: string | number;
+    placeIds?: Array<string | number>;
     matriculeEtudiant?: unknown;
     placeEtudianteId?: unknown;
   };
+  const sessionId = typeof seanceId === 'string' || typeof seanceId === 'number' ? String(seanceId) : '';
   if (
     rawMatriculeEtudiant !== undefined &&
     (typeof rawMatriculeEtudiant !== 'string' || rawMatriculeEtudiant.length > 64)
@@ -403,7 +478,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
   }
   const placeEtudianteId = typeof rawPlaceEtudianteId === 'number' ? rawPlaceEtudianteId : undefined;
   const ids = Array.isArray(placeIds) ? [...new Set(placeIds.map(String))] : [];
-  if (!Number.isSafeInteger(seanceId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+  if (!/^[1-9]\d*$/.test(sessionId) || !ids.length || ids.length > 8 || ids.some((id) => !/^[1-9]\d*$/.test(id))) {
     return response.status(400).json({ error: 'Sélectionnez de 1 à 8 places valides.' });
   }
   if (placeEtudianteId !== undefined && !ids.includes(String(placeEtudianteId))) {
@@ -423,6 +498,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     retenue_expire_a: Date | null;
   }>;
   let show: { titre: string; date_heure: Date; rabais_etudiant: boolean };
+  let ticketCodes: Array<{ placeId: number; code: string }> = [];
   try {
     await client.query('BEGIN');
     const { rows: shows } = await client.query(
@@ -430,7 +506,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
        JOIN film f ON f.id = s.film_id
        WHERE s.id = $1 AND s.statut = 'ouverte' AND s.date_heure > NOW()
        FOR SHARE OF s`,
-      [seanceId]
+      [sessionId]
     );
     if (!shows.length) {
       await client.query('ROLLBACK');
@@ -447,7 +523,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
        JOIN place p ON p.id = ps.place_id
        WHERE ps.seance_id = $1 AND ps.id = ANY($2::bigint[])
        ORDER BY ps.id FOR UPDATE OF ps`,
-      [seanceId, ids]
+      [sessionId, ids]
     );
     seats = result.rows;
     if (seats.length !== ids.length || seats.some((seat) =>
@@ -480,14 +556,17 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     const montantTotal = montantTotalCentimes / 100;
     const booking = await client.query(
       'INSERT INTO reservation (utilisateur_id, seance_id, code_billet, montant_total) VALUES ($1, $2, $3, $4) RETURNING id, code_billet, montant_total, creee_le',
-      [request.user!.id, seanceId, code, montantTotal]
+      [request.user!.id, sessionId, code, montantTotal]
     );
     reservation = booking.rows[0];
+    ticketCodes = [];
     for (const seat of seats) {
+      const ticketCode = `PT-${randomBytes(8).toString('hex').toUpperCase()}`;
       await client.query(
-        'INSERT INTO reservation_place (reservation_id, place_seance_id, seance_id) VALUES ($1, $2, $3)',
-        [reservation.id, seat.id, seanceId]
+        'INSERT INTO reservation_place (reservation_id, place_seance_id, seance_id, code_billet) VALUES ($1, $2, $3, $4)',
+        [reservation.id, seat.id, sessionId, ticketCode]
       );
+      ticketCodes.push({ placeId: seat.id, code: ticketCode });
     }
     await client.query(
       "UPDATE place_seance SET etat = 'vendue', retenue_par_utilisateur_id = NULL, retenue_expire_a = NULL WHERE id = ANY($1::bigint[])",
@@ -501,7 +580,7 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
     client.release();
   }
 
-  ids.forEach((id) => io.to(`seance:${seanceId}`).emit('place:etat_change', { id, etat: 'vendue' }));
+  ids.forEach((id) => io.to(`seance:${sessionId}`).emit('place:etat_change', { id, etat: 'vendue' }));
   let courrielEnvoye = true;
   try {
     await sendTicketEmail({
@@ -511,13 +590,25 @@ app.post('/api/reservations', requireAuth, asyncRoute(async (request, response) 
       startsAt: new Date(show.date_heure),
       seatCodes: seats.map(({ rangee, numero }) => `${rangee}${numero}`),
       ticketCode: reservation.code_billet,
+      tickets: seats.map((seat) => ({
+        seatCode: `${seat.rangee}${seat.numero}`,
+        code: ticketCodes.find((ticket) => ticket.placeId === seat.id)!.code
+      })),
     });
   } catch (error) {
     courrielEnvoye = false;
     console.error('Courriel de billet non envoyé.', error);
   }
   response.status(201).json({
-    reservation: { ...reservation, places: seats.map(({ id, rangee, numero }) => ({ id, rangee, numero })) },
+    reservation: {
+      ...reservation,
+      places: seats.map(({ id, rangee, numero }) => ({
+        id,
+        rangee,
+        numero,
+        code_billet: ticketCodes.find((ticket) => ticket.placeId === id)!.code
+      }))
+    },
     rabaisEtudiantApplique: show.rabais_etudiant && matriculeEtudiant.length > 0,
     courrielEnvoye,
   });
@@ -588,7 +679,8 @@ app.get('/api/reservations', requireAuth, asyncRoute(async (request, response) =
        json_agg(
          json_build_object(
            'rangee', p.rangee,
-           'numero', p.numero
+           'numero', p.numero,
+           'code_billet', rp.code_billet
          )
          ORDER BY p.rangee, p.numero
        ) AS places
@@ -663,13 +755,72 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
     ? request.body.codeBillet.trim().toUpperCase()
     : '';
 
-  if (!/^PT-[A-F0-9]{8}$/.test(code)) {
+  if (!/^PT-(?:[A-F0-9]{8}|[A-F0-9]{16})$/.test(code)) {
     return response.status(400).json({ error: 'Le code du billet est invalide.' });
   }
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    const { rows: ticketRows } = await client.query(
+      `SELECT r.id, r.valide_le AS reservation_valide_le,
+              rp.code_billet, rp.active, rp.valide_le, s.date_heure,
+              f.titre, u.nom AS client, p.rangee, p.numero
+       FROM reservation_place rp
+       JOIN reservation r ON r.id = rp.reservation_id
+       JOIN seance s ON s.id = r.seance_id
+       JOIN film f ON f.id = s.film_id
+       JOIN utilisateur u ON u.id = r.utilisateur_id
+       JOIN place_seance ps ON ps.id = rp.place_seance_id
+       JOIN place p ON p.id = ps.place_id
+       WHERE rp.code_billet = $1 AND rp.code_billet IS NOT NULL
+       FOR UPDATE OF rp, r`,
+      [code]
+    );
+
+    if (ticketRows.length) {
+      const ticket = ticketRows[0];
+      const { rows: reservationRows } = await client.query('SELECT statut FROM reservation WHERE id = $1', [ticket.id]);
+      if (reservationRows[0]?.statut !== 'confirmee' || !ticket.active) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Ce billet est annulé et ne peut pas être utilisé.' });
+      }
+      if (ticket.reservation_valide_le) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({
+          error: 'Le billet de réservation a déjà été utilisé.',
+          billet: ticket
+        });
+      }
+      if (ticket.valide_le) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Ce billet a déjà été utilisé.', billet: ticket });
+      }
+      if (new Date(ticket.date_heure) <= new Date()) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Cette séance est déjà passée.' });
+      }
+
+      const { rows: validatedTicketRows } = await client.query(
+        `UPDATE reservation_place
+         SET valide_le = NOW(), valide_par_utilisateur_id = $1
+         WHERE code_billet = $2 AND valide_le IS NULL AND active = TRUE
+         RETURNING valide_le`,
+        [request.user!.id, code]
+      );
+      if (!validatedTicketRows.length) {
+        await client.query('ROLLBACK');
+        return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
+      }
+
+      await client.query('COMMIT');
+      return response.json({
+        success: true,
+        billet: { ...ticket, valide_le: validatedTicketRows[0].valide_le, code_billet: ticket.code_billet }
+      });
+    }
+
     const { rows } = await client.query(
       `SELECT
          r.id,
@@ -712,6 +863,20 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       return response.status(409).json({ error: 'Cette séance est déjà passée.' });
     }
 
+    const { rows: individuallyValidatedRows } = await client.query(
+      `SELECT 1 FROM reservation_place
+       WHERE reservation_id = $1 AND active = TRUE AND valide_le IS NOT NULL
+       LIMIT 1 FOR UPDATE`,
+      [reservation.id]
+    );
+    if (individuallyValidatedRows.length) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({
+        error: 'Un billet individuel de cette réservation a déjà été utilisé.',
+        billet: reservation
+      });
+    }
+
     const { rows: validatedRows } = await client.query(
       `UPDATE reservation
        SET valide_le = NOW(), valide_par_utilisateur_id = $1
@@ -724,6 +889,13 @@ app.post('/api/gestion/validation-billet', requireAuth, requireManager, asyncRou
       await client.query('ROLLBACK');
       return response.status(409).json({ error: 'Ce billet a déjà été utilisé.' });
     }
+
+    await client.query(
+      `UPDATE reservation_place
+       SET valide_le = NOW(), valide_par_utilisateur_id = $1
+       WHERE reservation_id = $2 AND active = TRUE AND valide_le IS NULL`,
+      [request.user!.id, reservation.id]
+    );
 
     await client.query('COMMIT');
     response.json({
@@ -1220,6 +1392,7 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
     rangees,
     siegesParRangee,
     plan,
+    planLibre,
     tarifs,
     rabaisEtudiant
   } = request.body;
@@ -1231,21 +1404,44 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
       error: 'Titre et date de séance valides requis.'
     });
   }
-
   if (rabaisEtudiant !== undefined && typeof rabaisEtudiant !== 'boolean') {
-    return response.status(400).json({
-      error: 'L’état de la réduction étudiante est invalide.'
-    });
+    return response.status(400).json({ error: 'L’état de la réduction étudiante est invalide.' });
   }
 
-  if (!Array.isArray(plan) || !plan.length) {
+  const freePlan = Array.isArray(planLibre) ? planLibre : null;
+  if ((!Array.isArray(plan) || !plan.length) && (!freePlan || !freePlan.length)) {
     return response.status(400).json({
       error: 'Le plan de salle est requis.'
     });
   }
 
-  const totalRows = Number(rangees) || plan.length;
-  const totalColumns = Number(siegesParRangee) || plan[0]?.length || 0;
+  let invalidFreeSeatIndex: number | null = null;
+  const sanitizedFreePlan = freePlan
+    ? freePlan.map((seat, index) => {
+        const x = Number(seat?.x);
+        const y = Number(seat?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 100 || y < 0 || y > 100) {
+          invalidFreeSeatIndex = index + 1;
+        }
+
+        const zone = ['vip', 'standard', 'economique', 'bloque'].includes(seat?.zone)
+          ? seat.zone
+          : 'standard';
+        const row = typeof seat?.rangee === 'string' && /^[A-Z]$/.test(seat.rangee.trim().toUpperCase())
+          ? seat.rangee.trim().toUpperCase()
+          : String.fromCharCode(65 + Math.max(0, Math.min(25, Math.floor((Number.isFinite(y) ? y : 0) / 10))));
+        return { row, x, y, zone };
+      })
+    : null;
+
+  if (invalidFreeSeatIndex !== null) {
+    return response.status(400).json({
+      error: `Le siège libre #${invalidFreeSeatIndex} a des coordonnées invalides.`
+    });
+  }
+
+  const totalRows = sanitizedFreePlan ? 1 : (Number(rangees) || plan.length);
+  const totalColumns = sanitizedFreePlan ? 1 : (Number(siegesParRangee) || plan[0]?.length || 0);
 
   if (totalRows < 1 || totalColumns < 1) {
     return response.status(400).json({
@@ -1280,14 +1476,12 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
       ]
     );
 
-    const capacite = plan
-      .flat()
-      .filter(
-        (zone: string) =>
-          zone !== 'bloque' &&
-          zone !== 'vide'
-      )
-      .length;
+    const capacite = sanitizedFreePlan
+      ? sanitizedFreePlan.filter((seat) => seat.zone !== 'bloque').length
+      : plan
+          .flat()
+          .filter((zone: string) => zone !== 'bloque' && zone !== 'vide')
+          .length;
 
     if (capacite < 1) {
       await client.query('ROLLBACK');
@@ -1321,73 +1515,66 @@ app.post('/api/seances', requireAuth, requireManager, asyncRoute(async (request,
       ]
     );
 
-    for (let rowIndex = 0; rowIndex < totalRows; rowIndex += 1) {
-
-      const row = String.fromCharCode(
-        65 + rowIndex
-      );
-
-      for (let columnIndex = 0; columnIndex < totalColumns; columnIndex += 1) {
-
-        const number = columnIndex + 1;
-
-        const zone =
-          plan[rowIndex]?.[columnIndex] ??
-          'standard';
-
-        // Les cellules « vide » sont des allées
-        // ou des espaces sans siège : on ne crée
-        // aucune place pour elles.
-        if (zone === 'vide') {
-          continue;
-        }
-
-        const seat = await client.query(
-          'INSERT INTO place (salle_id, rangee, numero, type) VALUES ($1, $2, $3, $4) RETURNING id',
-          [
-            room.rows[0].id,
-            row,
-            number,
-            'standard'
-          ]
-        );
-
-        let prix = 0;
-
-        if (zone === 'vip') {
-          prix = Number(tarifs?.vip) || 45;
-        }
-
-        if (zone === 'standard') {
-          prix = Number(tarifs?.standard) || 22;
-        }
-
-        if (zone === 'economique') {
-          prix = Number(tarifs?.economique) || 12;
-        }
-
-        await client.query(
-          `INSERT INTO place_seance (
-            place_id,
-            salle_id,
-            seance_id,
-            etat,
-            zone,
-            prix
-          )
-          VALUES ($1, $2, $3, $4, $5, $6)`,
-          [
-            seat.rows[0].id,
-            room.rows[0].id,
-            show.rows[0].id,
-            zone === 'bloque' ? 'bloquee' : 'libre',
-            zone,
-            prix
-          ]
-        );
-
+    if (sanitizedFreePlan) {
+      const byRow = new Map<string, Array<{ x: number; y: number; zone: string }>>();
+      for (const seat of sanitizedFreePlan) {
+        const rowSeats = byRow.get(seat.row) ?? [];
+        rowSeats.push({ x: seat.x, y: seat.y, zone: seat.zone });
+        byRow.set(seat.row, rowSeats);
       }
 
+      for (const [row, rowSeats] of [...byRow.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        rowSeats.sort((a, b) => a.x - b.x);
+        for (const [index, freeSeat] of rowSeats.entries()) {
+          const number = index + 1;
+          const zone = freeSeat.zone;
+          const seat = await client.query(
+            'INSERT INTO place (salle_id, rangee, numero, type, position_x, position_y) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+            [room.rows[0].id, row, number, 'standard', freeSeat.x, freeSeat.y]
+          );
+          const prix = zone === 'vip'
+            ? Number(tarifs?.vip) || 45
+            : zone === 'economique'
+              ? Number(tarifs?.economique) || 12
+              : zone === 'bloque'
+                ? 0
+                : Number(tarifs?.standard) || 22;
+
+          await client.query(
+            `INSERT INTO place_seance (place_id, salle_id, seance_id, etat, zone, prix)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [seat.rows[0].id, room.rows[0].id, show.rows[0].id,
+              zone === 'bloque' ? 'bloquee' : 'libre', zone, prix]
+          );
+        }
+      }
+    } else {
+      for (let rowIndex = 0; rowIndex < totalRows; rowIndex += 1) {
+        const row = String.fromCharCode(65 + rowIndex);
+
+        for (let columnIndex = 0; columnIndex < totalColumns; columnIndex += 1) {
+          const number = columnIndex + 1;
+          const zone = plan[rowIndex]?.[columnIndex] ?? 'standard';
+          if (zone === 'vide') continue;
+
+          const seat = await client.query(
+            'INSERT INTO place (salle_id, rangee, numero, type) VALUES ($1, $2, $3, $4) RETURNING id',
+            [room.rows[0].id, row, number, 'standard']
+          );
+
+          let prix = 0;
+          if (zone === 'vip') prix = Number(tarifs?.vip) || 45;
+          if (zone === 'standard') prix = Number(tarifs?.standard) || 22;
+          if (zone === 'economique') prix = Number(tarifs?.economique) || 12;
+
+          await client.query(
+            `INSERT INTO place_seance (place_id, salle_id, seance_id, etat, zone, prix)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [seat.rows[0].id, room.rows[0].id, show.rows[0].id,
+              zone === 'bloque' ? 'bloquee' : 'libre', zone, prix]
+          );
+        }
+      }
     }
 
     await client.query('COMMIT');

@@ -48,6 +48,8 @@ pour qu'un échec technique reste rattrapable).
 
 Les estimations de #16, #19, #20, #69 et #71 et les critères détaillés de #12 restent à valider en équipe. #70 ne fait pas partie du sprint 3. Voir `04-sprints.md` pour le périmètre prévu.
 
+Pour le récit #20, le périmètre livré couvre la création d'un plan libre pour une nouvelle séance. L'enregistrement et la réutilisation de plans, ainsi que l'application d'un plan modifié à des séances déjà vendues, restent hors portée.
+
 **Hors portée (`won't`)** : paiement réel par carte (#21, l'étape de paiement est simulée), application mobile native (#22) et salles à placement libre non numéroté (#23).
 
 ## Notre démarche d'estimation : 

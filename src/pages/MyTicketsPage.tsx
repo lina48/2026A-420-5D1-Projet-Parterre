@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Ticket, CalendarDays, Clock3 } from 'lucide-react';
+import { ArrowRight, Ticket, CalendarDays, Clock3, Share2, Download } from 'lucide-react';
 import QRCode from 'qrcode';
 import { api } from '../services/api';
 import type { Reservation, User } from '../types';
@@ -15,7 +15,7 @@ export default function MyTicketsPage({ user, notify }: Props) {
   const [loading, setLoading] = useState(true);
   const [canceling, setCanceling] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [qrCodes, setQrCodes] = useState<Record<number, string>>({});
+  const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
 
   async function load() {
     const { reservations } = await api<{ reservations: Reservation[] }>(
@@ -47,10 +47,13 @@ export default function MyTicketsPage({ user, notify }: Props) {
       };
     }
 
+    const codes = [...new Set(tickets.flatMap((ticket) =>
+      ticket.places.map((place) => place.code_billet || ticket.code_billet)
+    ))];
     Promise.all(
-      tickets.map(async (ticket) => [
-        ticket.id,
-        await QRCode.toDataURL(ticket.code_billet, {
+      codes.map(async (code) => [
+        code,
+        await QRCode.toDataURL(code, {
           width: 96,
           margin: 1,
           errorCorrectionLevel: 'M'
@@ -64,6 +67,38 @@ export default function MyTicketsPage({ user, notify }: Props) {
       active = false;
     };
   }, [tickets, notify]);
+
+  async function shareTicket(code: string, seatLabel: string) {
+    const qrCode = qrCodes[code];
+    try {
+      if (qrCode && navigator.share) {
+        const blob = await (await fetch(qrCode)).blob();
+        const file = new File([blob], `billet-${seatLabel}.png`, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({
+            title: `Billet Parterre · ${seatLabel}`,
+            text: `Voici le QR code de ta place ${seatLabel}.`,
+            files: [file]
+          });
+          return;
+        }
+      }
+
+      if (navigator.share) {
+        await navigator.share({
+          title: `Billet Parterre · ${seatLabel}`,
+          text: `Code du billet pour la place ${seatLabel} : ${code}`
+        });
+        return;
+      }
+
+      await navigator.clipboard.writeText(code);
+      notify(`Code du billet ${seatLabel} copié. Tu peux le partager à ton groupe.`);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      notify(`Impossible de partager le billet : ${(error as Error).message}`);
+    }
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -173,29 +208,52 @@ export default function MyTicketsPage({ user, notify }: Props) {
           </p>
 
           <div className="ticket-bottom">
-            <span className="seat-code">
-              {ticket.places
-                .map(
-                  ({ rangee, numero }) =>
-                    `${rangee}${numero}`
-                )
-                .join(' · ')}
-            </span>
-
             <span className="ticket-ref">
-              {ticket.code_billet}
+              Réservation · {ticket.code_billet}
             </span>
+          </div>
+          <div className="shared-tickets">
+            {ticket.places.map(({ rangee, numero, code_billet }) => {
+              const seatLabel = `${rangee}${numero}`;
+              const code = code_billet || ticket.code_billet;
+              return (
+                <div className="shared-ticket" key={`${ticket.id}-${seatLabel}`}>
+                  <span className="seat-code">{seatLabel}</span>
+                  {qrCodes[code] && (
+                    <img
+                      className="ticket-qr"
+                      src={qrCodes[code]}
+                      alt={`QR code individuel pour la place ${seatLabel}`}
+                    />
+                  )}
+                  <span className="ticket-ref">{code}</span>
+                  {!isCancelled && !isPast && (
+                    <div className="shared-ticket-actions">
+                      {qrCodes[code] && (
+                        <a
+                          className="ticket-download"
+                          href={qrCodes[code]}
+                          download={`billet-${seatLabel}.png`}
+                          aria-label={`Télécharger le billet ${seatLabel}`}
+                        >
+                          <Download size={13} /> QR
+                        </a>
+                      )}
+                      <button
+                        className="ticket-share"
+                        onClick={() => void shareTicket(code, seatLabel)}
+                      >
+                        <Share2 size={13} /> Partager
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
         <div className="ticket-price">
-          {qrCodes[ticket.id] && (
-            <img
-              className="ticket-qr"
-              src={qrCodes[ticket.id]}
-              alt={`QR code du billet ${ticket.code_billet}`}
-            />
-          )}
           <strong>
             {Number(ticket.montant_total)
               .toFixed(2)
