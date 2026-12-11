@@ -232,7 +232,6 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Avancement (Lina)** : PR #73, corrections demandées à la revue d'Alexander : le compteur « SÉANCES » compte maintenant les séances filtrées, #16 précise « salle et date » dans `02-backlog.md` et le plan du sprint 3 est mis à jour. PR fusionnée par Alexander.
 - **Avancement (Lina)** : récit #14 retiré du sprint 3 dans `04-sprints.md`.
 - **Avancement (Lina)** : revue et fusion de la PR #74 d'Alexander (#69, programme sur 7 jours).
-- **Avancement (Hsiao Shan)** : Travaille sur le recit #85.
 
 ## Jeudi 3 décembre 2026
 
@@ -248,8 +247,6 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Avancement (Lina)** : revue de la PR #72 d'Alexander (#69). Lina a demandé que la mise à jour d'une base existante garde les réservations. Fusionnée après la correction.
 - **Avancement (Lina)** : PR #75, suite à la revue d'Alexander : conflit avec `main` réglé, sous-total du sprint 3 corrigé (21 et non 24) et plan du sprint aligné sur la capacité dans `04-sprints.md`, `02-backlog.md` et `03-conception.md`.
 - **Avancement (Lina)** : branche de la PR #66 de Karel mise à jour avec `main`.
-- **Avancement (Hsiao Shan)** : Revue PR #82 de Karel avec des changements demandés.
-- **Avancement (Hsiao Shan)** : Attendre le pr #77 et #85 revue.
 
 ## Jeudi 10 décembre 2026
 
@@ -268,9 +265,6 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Résolution (Lina)** : les deux colonnes sont gardées (RÉDUCTION ÉTUDIANTE puis ACTIONS). La #84 a été fusionnée par Alexander après la CI verte.
 - **Résolution (Lina)** : la PR #87 d'Alexander (#80, présence) a finalement été relue par Lina le jour même : testée avec 2 connexions et des identifiants invalides, puis approuvée et fusionnée.
 - **Avancement (Lina)** : revue de la PR #77 de Hsiao Shan (#20, plan de salle au glisser-déposer) avec des changements demandés.
-- **Avancement (Hsiao Shan)** : Revue PR #82 de Karel avec des changements demandés
-- **Avancement (Hsiao Shan,#77)** : Corriger le blocage d'un merge
-- **Avancement (Hsiao Shan,#85)** : Corriger le blocage de côté serveur.
 - **Blocage (Hsiao Shan, #77)** : un merge de `main` dans `hsiaoshan` avait remplacé `server/index.ts`, ce qui effaçait le code serveur du plan libre et celui de la #85. La création d'une séance en placement libre répondait 400.
 - **Résolution (Hsiao Shan)** : `server/index.ts` restauré, numérotation des sièges corrigée, `.DS_Store` retiré et test `plan-libre` ajouté. La #77 a été fusionnée par Lina après une 2e revue.
 - **Blocage (Lina, #77)** : après la fusion, la case « Réduction étudiante de 20 % » apparaît en double à la première étape de la création d'une séance (résolution de conflit). À corriger.
