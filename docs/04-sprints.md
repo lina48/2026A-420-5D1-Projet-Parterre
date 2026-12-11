@@ -141,3 +141,29 @@ La capacité indicative est inférieure au périmètre candidat. Nous retirons d
 - **Points abandonnés ou non terminés** : 10. #11 (5) est arrivé directement sur `main` le 29 octobre à 19 h 21, sans PR, sans revue ni test automatisé. #8 (2) est fusionné (#54) mais sans test. #16 (3) est abandonné : seul le filtre par genre existe, ceux par ville et par date n'ont pas été faits.
 - **Ordre d'abandon** : il prévoyait #17, puis #16. #17 a été livré avec #51 et #16 a été abandonné, mais #8 et #11, des `must`, ne sont pas terminés : l'écart n'est pas le résultat d'un arbitrage.
 - **Reporté au sprint 3** : tests de #11 et de #8; protection de la branche `main`; revue obligatoire avant fusion.
+
+### Bilan du sprint 3
+
+*État au 10 décembre, 23 h, d'après `main`, les PR et les tests (60 tests, tous verts); mis à jour si des PR sont fusionnées avant la remise.*
+
+- **Points engagés** : aucun engagement réduit n'a été confirmé. Le périmètre candidat est resté à 40 points (10 récits), pour une capacité indicative d'environ 15 points.
+- **Points livrés** : 24 — #15 (5), #20 (5), #69 (5), #18 (3), #19 (3) et #80 (3), fusionnés avec des tests automatisés (`reservations.test.ts` pour #15; `plan-libre.test.ts` pour #20 et #19; `seed.test.ts` et `programmation-glissante.test.ts` pour #69; `export-csv.test.ts` pour #18; `presence.test.ts` pour #80). Comme au sprint 2, un récit sans test ne compte pas.
+- **Vélocité mesurée** : 24 points (5 au sprint 1, 17 au sprint 2), soit 9 de plus que la capacité indicative.
+- **Points abandonnés ou non terminés** : 16.
+  - #71 (5) : le site est en ligne sur Azure (#79, vérifié par `compose-prod.test.ts`), mais le JSON-LD et la description ouverte de l'API sont abandonnés par décision d'équipe. Le récit n'est donc pas complet.
+  - #13 (5) : PR #88 ouverte, non fusionnée.
+  - #12 (3) : la modification de la date d'une séance est fusionnée (#82), mais sans test; l'annulation (#89) n'est pas fusionnée.
+  - #16 (3) : les filtres par date et par salle sont fusionnés (#73), mais sans test automatisé.
+- **Écarts dans les récits livrés** : #20 ne permet ni d'enregistrer et de réutiliser un plan, ni de déplacer un siège déjà placé. Pour #19, seule la retenue de places en groupe par le spectateur est testée. La case « Réduction étudiante de 20 % » apparue en double après la fusion de #77 a été corrigée le jour même (#93).
+- **Ordre d'abandon** : il prévoyait de retirer #20 et #19 en premier. Ils ont été livrés, alors que #12, prioritaire, et #13 ne le sont pas. Comme au sprint 2, l'écart n'est pas le résultat d'un arbitrage.
+- **Charge de travail** :
+
+| Membre | Points attribués | Points livrés | PR fusionnées au sprint 3 | PR encore ouvertes |
+|---|---|---|---|---|
+| Alexander | 13 (#69, #71, #80) | 8 | 7 (#72, #74, #79, #87, #90, #91, #93) | — |
+| Karel | 11 (#12, #13, #18) | 3 | 4 (#66, #82, #86, #94) | #88, #89 |
+| Lina | 8 (#15, #16) | 5 | 6 (#67, #68, #73, #75, #84, #92) | — |
+| Hsiao Shan | 8 (#19, #20) | 8 | 3 (#77, #85, #95) | — |
+
+  Avec une capacité d'environ 15 points pour l'équipe, chaque membre pouvait porter environ 4 points. Les attributions allaient de 8 à 13 points, soit 2 à 3 fois plus. Karel, qui avait la charge la plus lourde en récits (trois récits, 11 points), en a livré un selon notre définition de « terminé ». Les revues et les fusions ont reposé surtout sur Lina (9 PR fusionnées) et Alexander (8). Le travail s'est aussi concentré à la fin : 13 PR ont été fusionnées le 10 décembre, dernier jour du sprint. Certaines sont restées ouvertes longtemps : #72 pendant 15 jours, #77 pendant 11 jours.
+- **À terminer avant la remise ou à présenter à l'oral** : tests de #12 et de #16; revue et fusion de #88 et #89.
