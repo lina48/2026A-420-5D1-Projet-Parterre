@@ -249,7 +249,7 @@ _Entrée écrite après coup le 10 décembre (oubliée le jour du bloc), à part
 - **Avancement (Lina)** : PR #75, suite à la revue d'Alexander : conflit avec `main` réglé, sous-total du sprint 3 corrigé (21 et non 24) et plan du sprint aligné sur la capacité dans `04-sprints.md`, `02-backlog.md` et `03-conception.md`.
 - **Avancement (Lina)** : branche de la PR #66 de Karel mise à jour avec `main`.
 - **Avancement (Hsiao Shan)** : Revue PR #82 de Karel avec des changements demandés.
-- **Avancement (Hsiao Shan)** : Attendre le pr #77 et #85 revue.
+- **Avancement (Hsiao Shan)** : En attente de la revue des PR #77 et #85.
 
 ## Jeudi 10 décembre 2026
 
