@@ -6,6 +6,7 @@ import {
   Ticket,
   TrendingUp,
   Users,
+  Download,
   Pencil,
   Trash2,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ type Seance = {
   capacite: number;
   disponible: number;
   remplissage: number;
+  rabais_etudiant: boolean;
 };
 
 type DashboardData = {
@@ -61,6 +63,8 @@ export default function DashboardPage({ user }: Props) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [discountError, setDiscountError] = useState('');
+  const [savingDiscountFor, setSavingDiscountFor] = useState<number | null>(null);
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState('');
@@ -151,6 +155,79 @@ async function deleteSession(seance: Seance) {
   }
 }
 
+async function exportSoldSeats() {
+  const token = localStorage.getItem('parterre-token');
+
+  if (!token) {
+    window.alert('Veuillez vous reconnecter.');
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      '/api/gestion/exports/places-vendues.csv',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(
+        result.error || 'Impossible d’exporter les ventes.'
+      );
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+
+    const filename =
+      `parterre-ventes-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => {
+      window.URL.revokeObjectURL(url);
+    }, 1000);
+
+  } catch (error) {
+    window.alert(
+      error instanceof Error
+        ? error.message
+        : 'Erreur pendant l’exportation.'
+    );
+  }
+}
+  async function updateStudentDiscount(seanceId: number, rabaisEtudiant: boolean) {
+    setDiscountError('');
+    setSavingDiscountFor(seanceId);
+    try {
+      await api<{ rabaisEtudiant: boolean }>(`/api/seances/${seanceId}/tarif-etudiant`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rabaisEtudiant })
+      });
+      setData((current) => current && ({
+        ...current,
+        seances: current.seances.map((seance) =>
+          seance.id === seanceId ? { ...seance, rabais_etudiant: rabaisEtudiant } : seance
+        )
+      }));
+    } catch (err) {
+      setDiscountError((err as Error).message);
+    } finally {
+      setSavingDiscountFor(null);
+    }
+  }
 
   if (!user || user.role !== 'gestionnaire') {
     return null;
@@ -212,6 +289,16 @@ async function deleteSession(seance: Seance) {
             <RefreshCw size={16} />
             Actualiser
           </button>
+
+          <button
+            type="button"
+            className="dashboard-refresh"
+            onClick={() => void exportSoldSeats()}
+          >
+            <Download size={16} />
+            Exporter les ventes (CSV)
+          </button>
+
 
           <Link
             className="dashboard-new-session"
@@ -489,6 +576,7 @@ async function deleteSession(seance: Seance) {
                 <th>PLACES</th>
                 <th>DISPO</th>
                 <th>REMPLISSAGE</th>
+                <th>RÉDUCTION ÉTUDIANTE</th>
                 <th>ACTIONS</th>
               </tr>
 
@@ -573,7 +661,25 @@ async function deleteSession(seance: Seance) {
                   
                   </td>
 
-                  
+
+<td>
+  <label className="payment-checkbox student-discount-toggle">
+    <input
+      type="checkbox"
+      checked={seance.rabais_etudiant}
+      disabled={savingDiscountFor !== null}
+      aria-label={`Activer la réduction étudiante de 20 % pour ${seance.titre}`}
+      onChange={(event) =>
+        void updateStudentDiscount(
+          seance.id,
+          event.target.checked
+        )
+      }
+    />
+    <span>20 %</span>
+  </label>
+</td>
+
 <td>
   <div className="dashboard-session-actions">
     <Link
@@ -609,6 +715,8 @@ async function deleteSession(seance: Seance) {
           </table>
 
         </div>
+
+        {discountError && <p className="form-error" role="alert">{discountError}</p>}
 
       </div>
 

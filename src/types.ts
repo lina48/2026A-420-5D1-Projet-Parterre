@@ -12,6 +12,7 @@ export type Session = {
   description: string;
   capacite: number;
   places_disponibles: number;
+  rabais_etudiant: boolean;
 };
 
 export type Seat = {
@@ -22,6 +23,8 @@ export type Seat = {
   zone?: 'vip' | 'standard' | 'economique' | 'bloque';
   etat: 'libre' | 'retenue' | 'vendue' | 'bloquee';
   prix: number | string;
+  position_x?: number | null;
+  position_y?: number | null;
   retenue_active?: boolean;
   retenue_expire_a?: string | null;
 };
@@ -35,5 +38,5 @@ export type Reservation = {
   date_heure: string;
   titre: string;
   image_url: string;
-  places: Array<{ rangee: string; numero: number }>;
+  places: Array<{ rangee: string; numero: number; code_billet: string }>;
 };
