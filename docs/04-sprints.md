@@ -147,10 +147,9 @@ La capacité indicative est inférieure au périmètre candidat. Nous retirons d
 *État au 10 décembre, 23 h, d'après `main`, les PR et les tests (60 tests, tous verts); mis à jour si des PR sont fusionnées avant la remise.*
 
 - **Points engagés** : aucun engagement réduit n'a été confirmé. Le périmètre candidat est resté à 40 points (10 récits), pour une capacité indicative d'environ 15 points.
-- **Points livrés** : 24 — #15 (5), #20 (5), #69 (5), #18 (3), #19 (3) et #80 (3), fusionnés avec des tests automatisés (`reservations.test.ts` pour #15; `plan-libre.test.ts` pour #20 et #19; `seed.test.ts` et `programmation-glissante.test.ts` pour #69; `export-csv.test.ts` pour #18; `presence.test.ts` pour #80). Comme au sprint 2, un récit sans test ne compte pas.
-- **Vélocité mesurée** : 24 points (5 au sprint 1, 17 au sprint 2), soit 9 de plus que la capacité indicative.
-- **Points abandonnés ou non terminés** : 16.
-  - #71 (5) : le site est en ligne sur Azure (#79, vérifié par `compose-prod.test.ts`), mais le JSON-LD et la description ouverte de l'API sont abandonnés par décision d'équipe. Le récit n'est donc pas complet.
+- **Points livrés** : 29 — #15 (5), #20 (5), #69 (5), #71 (5), #18 (3), #19 (3) et #80 (3), fusionnés avec des tests automatisés (`reservations.test.ts` pour #15; `plan-libre.test.ts` pour #20 et #19; `seed.test.ts` et `programmation-glissante.test.ts` pour #69; `compose-prod.test.ts` pour #71; `export-csv.test.ts` pour #18; `presence.test.ts` pour #80). Comme au sprint 2, un récit sans test ne compte pas. Pour #71, le site est en ligne sur Azure avec HTTPS (#79); le JSON-LD et la description ouverte de l'API ont été retirés de la portée par décision d'équipe (raison dans `03-conception.md`).
+- **Vélocité mesurée** : 29 points (5 au sprint 1, 17 au sprint 2), soit 14 de plus que la capacité indicative.
+- **Points abandonnés ou non terminés** : 11.
   - #13 (5) : PR #88 ouverte, non fusionnée.
   - #12 (3) : la modification de la date d'une séance est fusionnée (#82), mais sans test; l'annulation (#89) n'est pas fusionnée.
   - #16 (3) : les filtres par date et par salle sont fusionnés (#73), mais sans test automatisé.
@@ -160,7 +159,7 @@ La capacité indicative est inférieure au périmètre candidat. Nous retirons d
 
 | Membre | Points attribués | Points livrés | PR fusionnées au sprint 3 | PR encore ouvertes |
 |---|---|---|---|---|
-| Alexander | 13 (#69, #71, #80) | 8 | 7 (#72, #74, #79, #87, #90, #91, #93) | — |
+| Alexander | 13 (#69, #71, #80) | 13 | 7 (#72, #74, #79, #87, #90, #91, #93) | — |
 | Karel | 11 (#12, #13, #18) | 3 | 4 (#66, #82, #86, #94) | #88, #89 |
 | Lina | 8 (#15, #16) | 5 | 6 (#67, #68, #73, #75, #84, #92) | — |
 | Hsiao Shan | 8 (#19, #20) | 8 | 3 (#77, #85, #95) | — |
